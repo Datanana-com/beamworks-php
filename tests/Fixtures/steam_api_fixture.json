@@ -1,0 +1,66 @@
+{
+    "typedefs": [
+        {"typedef": "uint8", "type": "unsigned char"},
+        {"typedef": "HSteamPipe", "type": "int32"},
+        {"typedef": "CSteamID", "type": "uint64"}
+    ],
+    "enums": [
+        {
+            "enumname": "EResult",
+            "values": [
+                {"name": "k_EResultOK", "value": "1"},
+                {"name": "k_EResultFail", "value": "2"},
+                {"name": "k_EResultNoConnection", "value": "3"}
+            ]
+        }
+    ],
+    "consts": [
+        {"constname": "k_uAppIdInvalid", "consttype": "AppId_t", "constval": "0x0"}
+    ],
+    "structs": [
+        {
+            "struct": "SteamIPAddress_t",
+            "fields": [
+                {"fieldname": "m_rgubIPv6", "fieldtype": "uint8 [16]"},
+                {"fieldname": "m_eType", "fieldtype": "ESteamIPType"}
+            ]
+        }
+    ],
+    "callback_structs": [
+        {
+            "callback_id": 101,
+            "struct": "SteamServersConnected_t",
+            "fields": []
+        },
+        {
+            "callback_id": 102,
+            "struct": "SteamServerConnectFailure_t",
+            "fields": [
+                {"fieldname": "m_eResult", "fieldtype": "EResult"},
+                {"fieldname": "m_bStillRetrying", "fieldtype": "bool"}
+            ]
+        }
+    ],
+    "interfaces": [
+        {
+            "classname": "ISteamUser",
+            "methods": [
+                {
+                    "methodname": "GetSteamID",
+                    "methodname_flat": "SteamAPI_ISteamUser_GetSteamID",
+                    "params": [],
+                    "returntype": "CSteamID"
+                },
+                {
+                    "methodname": "GetUserDataFolder",
+                    "methodname_flat": "SteamAPI_ISteamUser_GetUserDataFolder",
+                    "params": [
+                        {"paramname": "pchBuffer", "paramtype": "char *"},
+                        {"paramname": "cubBuffer", "paramtype": "int"}
+                    ],
+                    "returntype": "bool"
+                }
+            ]
+        }
+    ]
+}
