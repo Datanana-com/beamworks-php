@@ -1,0 +1,364 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+use DatananaCom\BeamworksPhp\Codegen\TypeMap;
+use DatananaCom\BeamworksPhp\Codegen\Overrides;
+
+// ---------------------------------------------------------------------------
+// Locate steam_api.json
+// ---------------------------------------------------------------------------
+$jsonPaths = [
+    $root . '/generated/steam_api.json',
+    $root . '/sdk/public/steam/steam_api.json',
+];
+$jsonPath = null;
+foreach ($jsonPaths as $p) {
+    if (file_exists($p)) {
+        $jsonPath = $p;
+        break;
+    }
+}
+if ($jsonPath === null) {
+    fwrite(STDERR, "Error: steam_api.json not found. Run bin/sync-sdk first.\n");
+    exit(1);
+}
+
+/** @var array{
+ *     typedefs: list<array{typedef: string, type: string}>,
+ *     enums: list<array{enumname: string, values: list<array{name: string, value: string}>}>,
+ *     consts: list<array{constname: string, consttype: string, constval: string}>,
+ *     structs: list<array{struct: string, fields: list<array{fieldname: string, fieldtype: string}>, methods?: list<mixed>}>,
+ *     callback_structs: list<array{struct: string, callback_id: int, fields: list<array{fieldname: string, fieldtype: string}>, enums?: list<mixed>}>,
+ *     interfaces: list<array{classname: string, methods: list<array{methodname: string, methodname_flat: string, params: list<array{paramname: string, paramtype: string}>, returntype: string}>}>
+ * } $api */
+$api = json_decode(file_get_contents($jsonPath), true, 512, JSON_THROW_ON_ERROR);
+
+// Prepare output dir
+$outDir = $root . '/generated';
+if (!is_dir($outDir)) {
+    mkdir($outDir, 0755, true);
+}
+
+// ===========================================================================
+// Helper functions
+// ===========================================================================
+
+/**
+ * Format a C field declaration, handling array types like "uint8 [16]".
+ * e.g.: fieldtype="uint8 [16]", fieldname="m_rgb" → "uint8 m_rgb[16]"
+ *       fieldtype="int", fieldname="m_n"          → "int m_n"
+ */
+function formatCField(string $fieldtype, string $fieldname): string
+{
+    $resolved = TypeMap::resolve($fieldtype);
+    if (preg_match('/^(.*?)\s*\[(\d+)\]$/', $resolved, $m)) {
+        return trim($m[1]) . ' ' . $fieldname . '[' . $m[2] . ']';
+    }
+    return $resolved . ' ' . $fieldname;
+}
+
+/**
+ * Convert an enum case name to a PascalCase PHP name.
+ * Strips the common prefix: k_E{EnumNameWithoutLeadingE} or k_{EnumName}
+ *
+ * Examples:
+ *   enumname=EResult, casename=k_EResultOK → Ok
+ *   enumname=EResult, casename=k_EResultNone → None
+ *   enumname=ESteamIPType, casename=k_ESteamIPTypeIPv4 → IPv4
+ *   enumname=EFailureType, casename=k_EFailureFlushedCallbackQueue → FlushedCallbackQueue
+ */
+function enumCaseToPascal(string $enumname, string $casename): string
+{
+    // Build prefix candidates to try stripping (longest first)
+    $prefixes = [];
+
+    // 1) k_E{enumname}  (e.g. k_EResult for EResult)
+    $prefixes[] = 'k_' . $enumname;
+
+    // 2) If enumname starts with E, try k_E{rest} where rest = enumname[1:]
+    //    e.g. EResult → k_EResult (already covered), ESteamIPType → k_ESteamIPType
+    // Also try without the E prefix: k_{enumname without E}
+    if (str_starts_with($enumname, 'E')) {
+        $withoutE = substr($enumname, 1);
+        $prefixes[] = 'k_E' . $withoutE; // same as above but explicit
+        $prefixes[] = 'k_' . $withoutE;  // e.g. k_SteamIPType
+    }
+
+    // 3) Generic k_ prefix fallback
+    $prefixes[] = 'k_';
+
+    foreach ($prefixes as $prefix) {
+        if (str_starts_with($casename, $prefix)) {
+            $remainder = substr($casename, strlen($prefix));
+            if ($remainder === '') {
+                continue; // stripped too much
+            }
+            return $remainder;
+        }
+    }
+
+    // No prefix matched — return raw name
+    return $casename;
+}
+
+/**
+ * Sanitize a C constant value into a valid PHP expression.
+ *
+ * Handles: ull/ul/l/u suffixes, 0xffffffffffffffff → ~0,
+ * C-style cast expressions, char literals.
+ */
+function sanitizeConstVal(string $val): string
+{
+    $val = trim($val);
+
+    // Strip C integer-literal suffixes: 0x...ull, 123ul, 600.f, etc.
+    $val = preg_replace('/^(0x[0-9a-fA-F]+|\d+(?:\.\d*)?)[uUlLfF]+$/', '$1', $val);
+
+    // 0xffffffffffffffff (UINT64_MAX) → ~0 which equals -1 in PHP signed int
+    if (strtolower($val) === '0xffffffffffffffff') {
+        return '~0';
+    }
+
+    // Handle C cast + ~0 patterns like "( SteamItemInstanceID_t ) ~ 0"
+    if (preg_match('/^\(\s*\w+\s*\)\s*~\s*0$/', $val)) {
+        return '~0';
+    }
+
+    // Handle general C expressions: strip casts, resolve char literals, strip U shift suffixes
+    if (str_contains($val, '(') || str_contains($val, "'")) {
+        // Remove C-style casts: ( SomeName ) or ( uint32 )
+        $v = preg_replace('/\(\s*[a-zA-Z_]\w*\s*\)/', '', $val);
+        // Strip U/u from shift amounts: 16U → 16
+        $v = preg_replace('/\b(\d+)[uU]\b/', '$1', $v);
+        // Convert single-char literals 'x' to their ord value
+        $v = preg_replace_callback("/'(.)'/", static fn ($m) => (string) ord($m[1]), $v);
+        return trim($v);
+    }
+
+    return $val;
+}
+
+
+/**
+ * Ensure a PHP identifier is valid (starts with letter or underscore).
+ * Numeric-starting names get prefixed with underscore.
+ */
+function safePHPIdent(string $name): string
+{
+    if ($name === '' || is_numeric($name[0])) {
+        return '_' . $name;
+    }
+    return $name;
+}
+
+// ===========================================================================
+// OUTPUT 1: generated/steam_api.cdef.h
+// ===========================================================================
+
+$cdef = '';
+$cdef .= "/* AUTO-GENERATED — do not edit. Run bin/codegen to regenerate. */\n\n";
+
+// --- Hardcoded global typedefs + lifecycle declarations ---
+$cdef .= <<<'C'
+typedef int ESteamAPIInitResult;
+typedef char SteamErrMsg[1024];
+typedef unsigned int HSteamPipe;
+typedef unsigned int HSteamUser;
+typedef unsigned long long SteamAPICall_t;
+typedef struct { int m_iCallback; uint8_t *m_pubParam; int m_cubParam; } CallbackMsg_t;
+
+ESteamAPIInitResult SteamAPI_InitFlat(SteamErrMsg *pOutErrMsg);
+void SteamAPI_Shutdown(void);
+uint8_t SteamAPI_RestartAppIfNecessary(unsigned int unOwnAppID);
+void SteamAPI_ManualDispatch_Init(void);
+void SteamAPI_ManualDispatch_RunFrame(HSteamPipe hSteamPipe);
+uint8_t SteamAPI_ManualDispatch_GetNextCallback(HSteamPipe hSteamPipe, CallbackMsg_t *pCallbackMsg);
+void SteamAPI_ManualDispatch_FreeLastCallback(HSteamPipe hSteamPipe);
+uint8_t SteamAPI_ManualDispatch_GetAPICallResult(HSteamPipe hSteamPipe, SteamAPICall_t hSteamAPICall, void *pCallback, int cubCallback, int iCallbackExpected, uint8_t *pbFailed);
+
+C;
+
+// --- Typedefs from JSON ---
+// Track hardcoded names to skip duplicates
+$hardcodedTypedefs = ['ESteamAPIInitResult', 'SteamErrMsg', 'HSteamPipe', 'HSteamUser', 'SteamAPICall_t', 'CallbackMsg_t'];
+
+$cdef .= "/* typedefs */\n";
+foreach ($api['typedefs'] as $td) {
+    $name = $td['typedef'];
+    $type = $td['type'];
+
+    // Skip bool (handled by TypeMap), skip duplicates of hardcoded
+    if ($name === 'bool' || in_array($name, $hardcodedTypedefs, true)) {
+        continue;
+    }
+
+    // Function pointer typedef: "void (*)(params)" → "typedef void (*NAME)(params);"
+    if (preg_match('/^(.*?)\s*\(\*\)\s*(\(.*\))$/', $type, $m)) {
+        $returnType = TypeMap::resolve(trim($m[1]));
+        $params     = $m[2];
+        $cdef .= "typedef {$returnType} (*{$name}){$params};\n";
+        continue;
+    }
+
+    // Array typedef: "char [1024]" → "typedef char NAME[1024];"
+    if (preg_match('/^(.*?)\s*\[(\d+)\]$/', $type, $m)) {
+        $baseType = TypeMap::resolve(trim($m[1]));
+        $cdef .= "typedef {$baseType} {$name}[{$m[2]}];\n";
+        continue;
+    }
+
+    $resolvedType = TypeMap::resolve($type);
+    $cdef .= "typedef {$resolvedType} {$name};\n";
+}
+$cdef .= "\n";
+
+// --- Enums from JSON ---
+$cdef .= "/* enums */\n";
+foreach ($api['enums'] as $enum) {
+    $cdef .= "typedef enum {$enum['enumname']} {\n";
+    $count = count($enum['values']);
+    foreach ($enum['values'] as $i => $val) {
+        $comma = ($i < $count - 1) ? ',' : '';
+        $cdef .= "    {$val['name']} = {$val['value']}{$comma}\n";
+    }
+    $cdef .= "} {$enum['enumname']};\n\n";
+}
+
+// --- Structs from JSON ---
+$cdef .= "/* structs */\n";
+foreach ($api['structs'] as $struct) {
+    if (Overrides::isStructExcluded($struct['struct'])) {
+        continue;
+    }
+    $cdef .= "typedef struct {$struct['struct']} {\n";
+    foreach ($struct['fields'] as $field) {
+        $decl = formatCField($field['fieldtype'], $field['fieldname']);
+        $cdef .= "    {$decl};\n";
+    }
+    $cdef .= "} {$struct['struct']};\n\n";
+}
+
+// --- Callback structs from JSON ---
+$cdef .= "/* callback_structs */\n";
+foreach ($api['callback_structs'] as $struct) {
+    if (Overrides::isStructExcluded($struct['struct'])) {
+        continue;
+    }
+    $cdef .= "typedef struct {$struct['struct']} {\n";
+    foreach ($struct['fields'] as $field) {
+        $decl = formatCField($field['fieldtype'], $field['fieldname']);
+        $cdef .= "    {$decl};\n";
+    }
+    $cdef .= "} {$struct['struct']};\n\n";
+}
+
+// --- Interface method prototypes ---
+$cdef .= "/* interface method prototypes */\n";
+foreach ($api['interfaces'] as $iface) {
+    $cdef .= "/* {$iface['classname']} */\n";
+    foreach ($iface['methods'] as $method) {
+        $flatName = $method['methodname_flat'];
+        if (Overrides::isFunctionExcluded($flatName)) {
+            continue;
+        }
+
+        $returnType = TypeMap::resolve($method['returntype']);
+
+        // Build param list: void* self first, then JSON params
+        $params = ['void* self'];
+        foreach ($method['params'] as $param) {
+            $paramType = TypeMap::resolve($param['paramtype']);
+            $params[] = "{$paramType} {$param['paramname']}";
+        }
+
+        $paramStr = implode(', ', $params);
+        $cdef .= "{$returnType} {$flatName}({$paramStr});\n";
+    }
+    $cdef .= "\n";
+}
+
+file_put_contents($outDir . '/steam_api.cdef.h', $cdef);
+
+// ===========================================================================
+// OUTPUT 2: generated/SteamTypes.php
+// ===========================================================================
+
+$php = "<?php\n";
+$php .= "/* AUTO-GENERATED — do not edit. Run bin/codegen to regenerate. */\n";
+$php .= "declare(strict_types=1);\n\n";
+$php .= "namespace DatananaCom\\BeamworksPhp\\Generated;\n\n";
+
+// --- Enums ---
+foreach ($api['enums'] as $enum) {
+    $enumname = $enum['enumname'];
+    $php .= "enum {$enumname}: int\n{\n";
+    $seenValues = [];
+    $seenNames  = [];
+    foreach ($enum['values'] as $val) {
+        $caseName = safePHPIdent(enumCaseToPascal($enumname, $val['name']));
+        // Parse the value — could be hex (0x...) or decimal, possibly negative
+        $intVal = (int) (str_starts_with($val['value'], '0x') || str_starts_with($val['value'], '0X')
+            ? hexdec($val['value'])
+            : $val['value']);
+
+        if (!isset($seenValues[$intVal])) {
+            // First occurrence: emit a backed case
+            $seenValues[$intVal] = $caseName;
+            $seenNames[$caseName] = true;
+            $php .= "    case {$caseName} = {$intVal};\n";
+        } else {
+            // Duplicate value: emit a const alias pointing to the first case
+            $firstCase = $seenValues[$intVal];
+            $php .= "    const {$caseName} = self::{$firstCase};\n";
+        }
+    }
+    $php .= "}\n\n";
+}
+
+// --- Constants ---
+$php .= "final class SteamConsts\n{\n";
+foreach ($api['consts'] as $const) {
+    $name = $const['constname'];
+    $val  = sanitizeConstVal($const['constval']);
+    $php .= "    const {$name} = {$val};\n";
+}
+$php .= "}\n";
+
+file_put_contents($outDir . '/SteamTypes.php', $php);
+
+// ===========================================================================
+// OUTPUT 3: generated/CallbackRegistry.php
+// ===========================================================================
+
+$reg = "<?php\n";
+$reg .= "/* AUTO-GENERATED — do not edit. Run bin/codegen to regenerate. */\n";
+$reg .= "declare(strict_types=1);\n\n";
+$reg .= "namespace DatananaCom\\BeamworksPhp\\Generated;\n\n";
+$reg .= "final class CallbackRegistry\n{\n";
+$reg .= "    /** @var array<int, string> */\n";
+$reg .= "    public const MAP = [\n";
+
+foreach ($api['callback_structs'] as $cb) {
+    $reg .= "        {$cb['callback_id']} => '{$cb['struct']}',\n";
+}
+
+$reg .= "    ];\n\n";
+$reg .= "    public static function getStruct(int \$callbackId): ?string\n";
+$reg .= "    {\n";
+$reg .= "        return self::MAP[\$callbackId] ?? null;\n";
+$reg .= "    }\n";
+$reg .= "}\n";
+
+file_put_contents($outDir . '/CallbackRegistry.php', $reg);
+
+// ===========================================================================
+// Done
+// ===========================================================================
+echo "Generated: generated/steam_api.cdef.h\n";
+echo "Generated: generated/SteamTypes.php\n";
+echo "Generated: generated/CallbackRegistry.php\n";
