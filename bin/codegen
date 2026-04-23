@@ -175,6 +175,7 @@ typedef struct { int m_iCallback; uint8_t *m_pubParam; int m_cubParam; } Callbac
 ESteamAPIInitResult SteamAPI_InitFlat(SteamErrMsg *pOutErrMsg);
 void SteamAPI_Shutdown(void);
 uint8_t SteamAPI_RestartAppIfNecessary(unsigned int unOwnAppID);
+HSteamPipe SteamAPI_GetHSteamPipe(void);
 void SteamAPI_ManualDispatch_Init(void);
 void SteamAPI_ManualDispatch_RunFrame(HSteamPipe hSteamPipe);
 uint8_t SteamAPI_ManualDispatch_GetNextCallback(HSteamPipe hSteamPipe, CallbackMsg_t *pCallbackMsg);

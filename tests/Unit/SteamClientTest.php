@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\SteamClient;
+use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 
 // ---------------------------------------------------------------------------
@@ -33,13 +34,11 @@ function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterf
 
         public function ffi(): object
         {
-            // Never called by SteamClient — escape hatch only
             return new stdClass();
         }
 
         public function newCdata(string $type): mixed
         {
-            // Dummy allocation — SteamClient passes this straight to addr()
             return new stdClass();
         }
 
@@ -55,34 +54,31 @@ function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterf
     };
 }
 
+function makeClient(array $returnMap = [], array &$callCounts = []): SteamClient
+{
+    return new SteamClient(makeFfi($returnMap, $callCounts), new SteamEventDispatcher());
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
-beforeEach(function () {
-    SteamClient::reset();
-});
-
-afterEach(function () {
-    SteamClient::reset();
-});
-
 describe('SteamClient::init()', function () {
     it('is idempotent — SteamAPI_InitFlat called only once on double init', function () {
         $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
 
-        SteamClient::init(480, $ffi);
-        SteamClient::init(480, $ffi);
+        $client->init(480);
+        $client->init(480);
 
         expect($calls['SteamAPI_InitFlat'] ?? 0)->toBe(1);
     });
 
     it('calls SteamAPI_ManualDispatch_Init after successful init', function () {
         $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
 
-        SteamClient::init(480, $ffi);
+        $client->init(480);
 
         expect($calls['SteamAPI_ManualDispatch_Init'] ?? 0)->toBe(1);
     });
@@ -103,62 +99,91 @@ describe('SteamClient::init()', function () {
             public function toString(mixed $cdata): string { return 'Steam not running'; }
         };
 
-        expect(fn () => SteamClient::init(480, $ffi))
+        $client = new SteamClient($ffi, new SteamEventDispatcher());
+
+        expect(fn () => $client->init(480))
             ->toThrow(\RuntimeException::class, 'SteamAPI_InitFlat failed');
     });
 });
 
 describe('SteamClient::shutdown()', function () {
     it('is a no-op when not yet initialized', function () {
-        SteamClient::shutdown();
+        $client = makeClient();
+        $client->shutdown();
         expect(true)->toBeTrue();
     });
 
     it('calls SteamAPI_Shutdown exactly once on first call', function () {
         $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
 
-        SteamClient::init(480, $ffi);
-        SteamClient::shutdown();
+        $client->init(480);
+        $client->shutdown();
 
         expect($calls['SteamAPI_Shutdown'] ?? 0)->toBe(1);
     });
 
     it('is idempotent — SteamAPI_Shutdown not called twice on double shutdown', function () {
         $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
 
-        SteamClient::init(480, $ffi);
-        SteamClient::shutdown();
-        SteamClient::shutdown();
+        $client->init(480);
+        $client->shutdown();
+        $client->shutdown();
 
         expect($calls['SteamAPI_Shutdown'] ?? 0)->toBe(1);
     });
 });
 
-describe('SteamClient::reset()', function () {
-    it('clears initialized state so shutdown is a no-op afterward', function () {
-        $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
-
-        SteamClient::init(480, $ffi);
-        SteamClient::reset();
-
-        // After reset, shutdown must not call SteamAPI_Shutdown (state is gone)
-        SteamClient::shutdown();
-
-        expect($calls['SteamAPI_Shutdown'] ?? 0)->toBe(0);
+describe('SteamClient::isInitialized()', function () {
+    it('returns false before init', function () {
+        $client = makeClient();
+        expect($client->isInitialized())->toBeFalse();
     });
 
-    it('allows re-initialization after reset', function () {
-        $calls = [];
-        $ffi = makeFfi(['SteamAPI_InitFlat' => 0], $calls);
+    it('returns true after successful init', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+        expect($client->isInitialized())->toBeTrue();
+    });
 
-        SteamClient::init(480, $ffi);
-        SteamClient::reset();
-        SteamClient::init(480, $ffi);
-
-        expect($calls['SteamAPI_InitFlat'] ?? 0)->toBe(2);
+    it('returns false after shutdown', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+        $client->shutdown();
+        expect($client->isInitialized())->toBeFalse();
     });
 });
+
+describe('SteamClient pump (Fiber)', function () {
+    it('start() is idempotent — fiber and pipe obtained only once on double start', function () {
+        $calls = [];
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
+        $client->init(480);
+
+        $client->start();
+        $client->start(); // second call is a no-op
+
+        expect($calls['SteamAPI_GetHSteamPipe'] ?? 0)->toBe(1);
+    });
+
+    it('tick() is a no-op when no fiber is running', function () {
+        $client = makeClient();
+        $client->tick(); // must not throw
+        expect(true)->toBeTrue();
+    });
+
+    it('stop() clears the fiber so start() creates a new one', function () {
+        $calls = [];
+        $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
+        $client->init(480);
+
+        $client->start();
+        $client->stop();
+        $client->start(); // new fiber after stop
+
+        expect($calls['SteamAPI_GetHSteamPipe'] ?? 0)->toBe(2);
+    });
+});
+
 

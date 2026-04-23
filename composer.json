@@ -5,7 +5,8 @@
     "license": "GPL-3.0-or-later",
     "require": {
         "php": "^8.3",
-        "ext-ffi": "*"
+        "ext-ffi": "*",
+        "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
         "pestphp/pest": "^3.0",
@@ -14,7 +15,8 @@
     },
     "autoload": {
         "psr-4": {
-            "DatananaCom\\BeamworksPhp\\": "src/"
+            "DatananaCom\\BeamworksPhp\\": "src/",
+            "DatananaCom\\BeamworksPhp\\Generated\\": "generated/"
         }
     },
     "autoload-dev": {
