@@ -15,6 +15,26 @@ Three layers:
 2. **Mid-level (`SteamApi\*`)** — typed PHP classes per interface (`Inventory`, `User`, `UGC`, `Friends`, …) that wrap flat calls, marshal strings/pointers, and expose PHP-idiomatic return values.
 3. **High-level (`SteamClient`)** — `init()`, `shutdown()`, callback pump (event loop + dispatcher), PSR-3 logging, exception mapping.
 
+## Dev Tooling
+
+Dev dependencies locked before Phase 1 begins:
+
+| Tool | Purpose | Config |
+|---|---|---|
+| `pestphp/pest ^3` | Unit + contract test runner | `tests/Pest.php`, suites in `composer.json` |
+| `laravel/pint ^1` | Code style (PHP-CS-Fixer wrapper) | `pint.json` — preset: laravel, strict_types, alpha imports |
+| `larastan/larastan ^2` | Static analysis (PHPStan wrapper) | `phpstan.neon` — level 8, src/ only, parallel |
+
+Run commands:
+- `composer test` — full suite
+- `composer test:unit` / `composer test:contract` — targeted
+- `composer lint` — auto-fix style
+- `composer lint:check` — CI style check (no writes)
+- `composer analyse` — PHPStan static analysis
+- `composer ci` — lint:check + analyse + test (full CI gate)
+
+> Note: `larastan/larastan` pulls `laravel/framework` as a transitive dep. Acceptable for dev-only; does not affect library consumers.
+
 ## Phases
 
 ### Phase 1 — SDK sync tooling (no FFI yet)
@@ -225,3 +245,26 @@ Issue/PR templates:
    - `Inventory` (item-based games)
    - `UGC` (Workshop)
    - `Input` (controller) — lowest priority.
+
+## Commit Convention
+
+All commits use **Conventional Commits** format. Use the `caveman-commit` Copilot skill to generate messages.
+
+Format: `<type>(<scope>): <imperative summary>` — subject ≤50 chars, hard cap 72.
+
+Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style`, `revert`.
+
+Body only when *why* is non-obvious, for breaking changes, or migration notes. Wrap at 72 chars.
+
+Co-authored-by trailer required on all Copilot-generated commits:
+```
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+```
+
+Invoke with `/caveman-commit` or ask Copilot to "write a commit".
+
+## Agent Conventions
+
+- **Caveman mode is base**: all Copilot sessions start in caveman ultra mode (`/caveman`). Reduces token usage ~75% while keeping technical accuracy.
+- **Instruction files compressed**: any `.md` file under `.github/` that pertains to agent instructions is written in or compressed to caveman format using `/caveman-compress`. Saves input tokens on every session load.
+- **Reading order for agents**: `.github/copilot-instructions.md` → relevant `.github/instructions/*.instructions.md` for the task at hand.

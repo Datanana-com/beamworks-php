@@ -3,9 +3,23 @@
     "description": "PHP your way into gaming.",
     "type": "library",
     "license": "GPL-3.0-or-later",
+    "require": {
+        "php": "^8.3",
+        "ext-ffi": "*"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0",
+        "laravel/pint": "^1.0",
+        "larastan/larastan": "^2.0"
+    },
     "autoload": {
         "psr-4": {
             "DatananaCom\\BeamworksPhp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DatananaCom\\BeamworksPhp\\Tests\\": "tests/"
         }
     },
     "authors": [
@@ -14,5 +28,20 @@
             "email": "alexandreluisbarreto@gmail.com"
         }
     ],
-    "require": {}
+    "scripts": {
+        "test": "pest",
+        "test:unit": "pest --testsuite=unit",
+        "test:contract": "pest --testsuite=contract",
+        "test:coverage": "pest --coverage --coverage-html=coverage-html --coverage-clover=coverage-clover.xml --min=80",
+        "test:coverage-ci": "pest --coverage --coverage-clover=coverage-clover.xml --min=80",
+        "lint": "pint",
+        "lint:check": "pint --test",
+        "analyse": "phpstan analyse",
+        "ci": ["@lint:check", "@analyse", "@test:coverage-ci"]
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
 }

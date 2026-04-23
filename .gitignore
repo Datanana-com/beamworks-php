@@ -1,3 +1,7 @@
 /sdk
 
 /vendor
+
+/coverage-html
+/coverage-clover.xml
+/.phpunit.cache
