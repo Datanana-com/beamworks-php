@@ -1,0 +1,112 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * bin/sync-sdk
+ * Validate a local Steamworks SDK and copy artifacts into generated/.
+ * Usage: php bin/sync-sdk --sdk-path=/path/to/sdk
+ *   or:  STEAMWORKS_SDK_PATH=/path/to/sdk php bin/sync-sdk
+ */
+
+// --- bootstrap ---
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+// --- parse args ---
+$sdkPath = null;
+foreach ($argv as $arg) {
+    if (str_starts_with($arg, '--sdk-path=')) {
+        $sdkPath = substr($arg, strlen('--sdk-path='));
+    }
+}
+$sdkPath ??= getenv('STEAMWORKS_SDK_PATH') ?: null;
+
+if ($sdkPath === null) {
+    fwrite(STDERR, "Error: --sdk-path not provided and STEAMWORKS_SDK_PATH env not set.\n");
+    exit(1);
+}
+
+$sdkPath = rtrim($sdkPath, '/\\');
+
+// --- validate ---
+$required = [
+    $sdkPath . '/public/steam/steam_api.json',
+    $sdkPath . '/public/steam/steam_api_flat.h',
+    $sdkPath . '/redistributable_bin',
+];
+
+foreach ($required as $path) {
+    if (!file_exists($path)) {
+        fwrite(STDERR, "Error: Required SDK path not found: {$path}\n");
+        fwrite(STDERR, "Ensure --sdk-path points to the Steamworks SDK root (contains public/ and redistributable_bin/).\n");
+        exit(1);
+    }
+}
+
+// --- read version ---
+$readmePath = $sdkPath . '/Readme.txt';
+$version = 'unknown';
+if (file_exists($readmePath)) {
+    $readmeContent = file_get_contents($readmePath);
+    if (preg_match('/^v(\d+\.\d+)/m', $readmeContent, $m)) {
+        $version = $m[1];
+    }
+}
+
+echo "SDK version: {$version}\n";
+
+// --- prepare generated/ ---
+$generatedDir = $root . '/generated';
+$generatedBinDir = $generatedDir . '/bin';
+
+foreach ([$generatedDir, $generatedBinDir] as $dir) {
+    if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
+        fwrite(STDERR, "Error: Failed to create directory: {$dir}\n");
+        exit(1);
+    }
+}
+
+// --- write sdk-version.json ---
+$jsonSource = $sdkPath . '/public/steam/steam_api.json';
+$jsonHash = hash_file('sha256', $jsonSource);
+$versionData = [
+    'sdk_version' => $version,
+    'json_sha256' => $jsonHash,
+    'synced_at'   => date('c'),
+];
+file_put_contents(
+    $generatedDir . '/sdk-version.json',
+    json_encode($versionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"
+);
+echo "Written: generated/sdk-version.json\n";
+
+// --- copy steam_api.json ---
+if (!copy($jsonSource, $generatedDir . '/steam_api.json')) {
+    fwrite(STDERR, "Error: Failed to copy steam_api.json\n");
+    exit(1);
+}
+echo "Written: generated/steam_api.json\n";
+
+// --- copy redistributable binaries ---
+$binaries = [
+    'win64/steam_api64.dll'      => 'steam_api64.dll',
+    'linux64/libsteam_api.so'    => 'libsteam_api.so',
+    'osx/libsteam_api.dylib'     => 'libsteam_api.dylib',
+];
+
+foreach ($binaries as $rel => $dest) {
+    $src = $sdkPath . '/redistributable_bin/' . $rel;
+    if (!file_exists($src)) {
+        echo "Skipped (not found): {$rel}\n";
+        continue;
+    }
+    if (!copy($src, $generatedBinDir . '/' . $dest)) {
+        fwrite(STDERR, "Warning: Failed to copy {$rel}\n");
+        continue;
+    }
+    echo "Written: generated/bin/{$dest}\n";
+}
+
+echo "\nSync complete. Run `php bin/codegen` to regenerate PHP stubs.\n";

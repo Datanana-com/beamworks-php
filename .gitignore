@@ -2,6 +2,8 @@
 
 /vendor
 
+/generated
+
 /coverage-html
 /coverage-clover.xml
 /.phpunit.cache
