@@ -1,0 +1,172 @@
+# beamworks-php — PHP FFI bindings for Valve's Steamworks SDK
+
+Use Steamworks from PHP 8.3+ with zero C extensions — just PHP's built-in `ext-ffi` and the
+redistributable Steamworks SDK binaries.
+
+## Requirements
+
+- PHP 8.3+ (64-bit only — 32-bit is not supported)
+- `ext-ffi` enabled
+- Steamworks SDK 1.60+ — requires [Steamworks partner access](https://partner.steamgames.com/)
+- Linux x64 or Windows x64 (macOS best-effort)
+
+## Installation
+
+```bash
+composer require datanana-com/beamworks-php
+```
+
+## Setup
+
+The SDK headers and binaries are **not** bundled in the package (Valve's redistribution policy).
+You need to sync them from your local SDK copy before use:
+
+```bash
+# 1. Copy SDK artifacts into generated/ and write generated/sdk-version.json
+php bin/sync-sdk --sdk-path=/path/to/steamworks-sdk
+
+# Alternatively, use the environment variable:
+STEAMWORKS_SDK_PATH=/path/to/steamworks-sdk php bin/sync-sdk
+
+# 2. Regenerate the cdef header, PHP enums, and callback registry
+php bin/codegen
+```
+
+After these two commands the `generated/` directory contains everything `SteamFFI::load()` needs.
+
+## Usage
+
+### Identity and login check
+
+```php
+use DatananaCom\BeamworksPhp\SteamClient;
+use DatananaCom\BeamworksPhp\Api\User;
+use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
+
+$client = SteamClient::create();
+$client->init(480); // 480 = Spacewar dev appid
+
+$ffi = SteamFFI::load();
+$user = new User($ffi);
+
+if ($user->isLoggedOn()) {
+    echo "Logged in as SteamID: " . $user->getSteamId() . "\n";
+}
+```
+
+### Unlock an achievement
+
+```php
+use DatananaCom\BeamworksPhp\Api\UserStats;
+
+$stats = new UserStats($ffi);
+$stats->setAchievement('ACH_WIN_ONE_GAME');
+$stats->storeStats(); // commit to Steam servers
+```
+
+### Listen to callbacks (PSR-14)
+
+```php
+use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
+use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\SteamClient;
+
+$dispatcher = new SteamEventDispatcher();
+$dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent $event): void {
+    echo "Callback: {$event->structName} (id={$event->callbackId})\n";
+});
+
+$client = SteamClient::create($dispatcher);
+$client->init(480);
+$client->start(); // spawns Fiber pump
+
+// In your event loop:
+while (true) {
+    $client->tick();
+    usleep(16_000); // ~60 fps
+}
+```
+
+## Architecture
+
+Three layers, each building on the one below. Never skip a layer.
+
+```
+SteamClient          ← init/shutdown, Fiber pump, PSR-14 dispatch, exception mapping
+    │
+SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserStats, …)
+    │                   returns DTOs from src/Dto/; marshals strings/pointers
+SteamFFI             ← raw FFI::cdef handle; exposes ->call() and ->ffi() escape hatch
+    │
+generated/           ← codegen output: cdef header, PHP enums, CallbackRegistry
+                        (gitignored — never commit, never hand-edit)
+```
+
+See [docs/architecture.md](docs/architecture.md) for a detailed description of each layer and the
+golden rules that govern them.
+
+## Development
+
+```bash
+# Run the full test suite (unit + contract tests)
+composer test
+
+# Run only unit tests
+composer test:unit
+
+# Run only contract tests
+composer test:contract
+
+# Generate an HTML coverage report (requires Xdebug or PCOV)
+composer test:coverage
+
+# Fix code style with Laravel Pint
+composer lint
+
+# Check code style without modifying files
+composer lint:check
+
+# Run PHPStan static analysis
+composer analyse
+
+# Full CI gate (lint:check + analyse + test:coverage-ci)
+composer ci
+```
+
+## SDK Sync and Codegen
+
+`generated/` is gitignored and is never committed. The two-step workflow produces it:
+
+1. `bin/sync-sdk` copies `steam_api.json` and the redistributable binaries from your local SDK
+   into `generated/` and writes `generated/sdk-version.json` with the version and a SHA-256
+   fingerprint of the JSON source.
+2. `bin/codegen` reads `generated/steam_api.json` and emits three files:
+   - `generated/steam_api.cdef.h` — clean C header for `FFI::cdef`
+   - `generated/SteamTypes.php` — PHP backed enums + constants mirroring the SDK
+   - `generated/CallbackRegistry.php` — `callbackId → struct name` map used by the pump
+
+See [docs/sdk-sync.md](docs/sdk-sync.md) for the full workflow and how to add exclusion overrides.
+
+## Testing
+
+**Unit tests** live in `tests/Unit/` and require no FFI, no Steam client, and no SDK binaries.
+They cover codegen, type mapping, the cdef preprocessor, and the callback registry.
+
+**Contract tests** live in `tests/Contract/`. They load a fake `libsteam_api` shim (compiled from
+`tests/fixtures/libsteam_fake.c` via `make -C tests/fixtures`) that returns deterministic values,
+validating that the cdef loads and that call round-trips work without a live Steam client.
+
+**Smoke test** (`php bin/steamworks-smoke 480`) requires a real Steam client with Spacewar
+(appid 480) already running. It is not run in CI — use it for local end-to-end validation only.
+
+See [docs/callback-guide.md](docs/callback-guide.md) for callback and `CallResultHandle` usage.
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](LICENSE).
+
+> **Steamworks SDK**: You must obtain the SDK through the
+> [Steamworks partner portal](https://partner.steamgames.com/). The SDK headers and binaries are
+> subject to Valve's own license terms and must not be redistributed as part of this package.
+> The redistributable binaries (e.g. `steam_api64.dll`, `libsteam_api.so`) may be bundled with
+> your own application per Valve's redistribution guidelines.

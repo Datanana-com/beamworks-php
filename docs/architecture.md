@@ -1,0 +1,132 @@
+# Architecture
+
+beamworks-php is built as three strict layers. Code always flows top-to-bottom; **no layer may
+skip the one below it**, and userland code must never reach below `SteamApi\*`.
+
+## Layer diagram
+
+```
+SteamClient          ← init/shutdown, Fiber pump, PSR-14 dispatch, exception mapping
+    │
+SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserStats, …)
+    │                   returns DTOs from src/Dto/; marshals strings/pointers
+SteamFFI             ← raw FFI::cdef handle; exposes ->call() and ->ffi() escape hatch
+    │
+generated/           ← codegen output: cdef header, PHP enums, CallbackRegistry
+                        (gitignored — never commit, never hand-edit)
+```
+
+---
+
+## Layer 1 — `SteamFFI` (`src/Ffi/`)
+
+`SteamFFI` is the only class that touches `\FFI` directly. It loads the cdef header produced by
+`bin/codegen`, initialises `FFI::cdef()` with the platform-appropriate Steam library, and exposes
+a small, safe API to the layers above:
+
+| Method | Purpose |
+|---|---|
+| `SteamFFI::load(?string $cdefPath, ?string $libPath): self` | Singleton factory. Resolves paths from `generated/`, the `STEAMWORKS_LIB_PATH` env var, or explicit arguments. |
+| `->call(string $fn, mixed ...$args): mixed` | Invoke a flat Steam function by name. |
+| `->ffi(): object` | Raw `\FFI` escape hatch — use only when the typed wrappers fall short. |
+| `->newCdata(string $type): mixed` | Allocate a C value (`\FFI::new()`). |
+| `->addr(mixed $cdata): mixed` | Take a pointer to a C value (`\FFI::addr()`). |
+| `->toString(mixed $cdata): string` | Convert a C string buffer to a PHP string (`\FFI::string()`). |
+
+`SteamFFI::load()` also runs `CdefPreprocessor` over the header before passing it to `FFI::cdef()`.
+The preprocessor strips `#include`, `#pragma`, `#define`, and C/C++ comments — anything that
+`FFI::cdef` cannot parse. It then validates the result and throws a `\RuntimeException` if any C++
+syntax (classes, namespaces, default arguments) survives.
+
+**Library resolution order:**
+1. Explicit `$libPath` argument.
+2. `STEAMWORKS_LIB_PATH` environment variable.
+3. Platform auto-detection from `generated/bin/` (`libsteam_api.so` / `steam_api64.dll` / `libsteam_api.dylib`).
+
+---
+
+## Layer 2 — `SteamApi\*` (`src/Api/`)
+
+One class per Steam interface. Each class receives a `SteamFFIInterface` at construction, calls
+the matching accessor function (e.g. `SteamAPI_SteamUser_v023`) to get the opaque interface
+pointer, and then wraps every method as a typed PHP method.
+
+Responsibilities of this layer:
+- Allocate `CData` buffers for out-parameters via `$ffi->newCdata()`.
+- Marshal PHP strings to C strings and vice versa.
+- Return **DTOs** from `src/Dto/` instead of raw `CData` (e.g. `SteamId`, `AuthTicketHandle`).
+- Convert `uint8_t` booleans to PHP `bool`.
+- Return `null` for methods that signal "not found" via a false/zero return code.
+
+Currently implemented interfaces:
+
+| Class | Steam interface | Key methods |
+|---|---|---|
+| `Api\User` | `ISteamUser` | `getSteamId()`, `isLoggedOn()`, `getAuthTicketForWebApi()` |
+| `Api\Friends` | `ISteamFriends` | `getPersonaName()`, `getFriendPersonaName()`, `getFriendCount()`, `getFriends()` |
+| `Api\UserStats` | `ISteamUserStats` | `getStatInt()`, `getStatFloat()`, `setAchievement()`, `clearAchievement()`, `getAchievement()`, `storeStats()`, `requestUserStats()` |
+
+---
+
+## Layer 3 — `SteamClient` (`src/SteamClient.php`)
+
+The user-facing entry point. Responsibilities:
+
+- **`SteamClient::create(?EventDispatcherInterface, ?SteamFFIInterface)`** — factory; wires FFI
+  and dispatcher together.
+- **`->init(int $appId)`** — writes `steam_appid.txt` if absent, calls `SteamAPI_InitFlat`,
+  enables manual dispatch mode, and registers a shutdown hook.
+- **`->start(int $intervalMs = 16)`** — spawns a PHP `Fiber` that loops: run one frame, suspend,
+  repeat. The caller drives the loop by calling `->tick()`.
+- **`->tick()`** — resume the Fiber by one frame. Use this in Octane / daemon event loops where
+  you own the scheduler.
+- **`->stop()`** — signals the Fiber to exit cleanly on its next resume.
+- **`->shutdown()`** — calls `->stop()` then `SteamAPI_Shutdown`. Idempotent.
+
+The callback pump inside the Fiber calls Valve's manual dispatch API on every frame:
+
+```
+SteamAPI_ManualDispatch_RunFrame
+    └─ while GetNextCallback
+           ├─ resolve pending CallResultHandles
+           ├─ dispatch SteamCallbackEvent via PSR-14
+           └─ FreeLastCallback
+```
+
+PSR-14 is the sole mechanism for delivering callbacks to userland. The bundled
+`SteamEventDispatcher` is a minimal implementation of both `EventDispatcherInterface` and
+`ListenerProviderInterface`; any PSR-14-compliant dispatcher (Symfony, League, etc.) can be
+injected instead.
+
+---
+
+## Generated artifacts (`generated/`)
+
+`generated/` is produced by `bin/sync-sdk` + `bin/codegen` and is **gitignored**. Three files:
+
+| File | Purpose |
+|---|---|
+| `steam_api.cdef.h` | Preprocessed C header for `FFI::cdef`. No C++ syntax, no macros. |
+| `SteamTypes.php` | PHP backed enums + constants mirroring `EResult`, `k_iCallbackXxx`, etc. |
+| `CallbackRegistry.php` | `int callbackId => string structName` map used by the pump dispatcher. |
+
+The codegen source of truth is `steam_api.json` from the SDK. See [sdk-sync.md](sdk-sync.md).
+
+---
+
+## Golden rules
+
+1. **Never call FFI directly from userland.** All FFI access goes through `SteamApi\*` wrappers.
+   If a wrapper does not exist yet, add one rather than reaching through to `SteamFFI::ffi()`.
+
+2. **Never commit or hand-edit anything under `generated/`.** Modify codegen templates in
+   `bin/codegen` or type-mapping logic in `src/Codegen/`, then re-run `bin/codegen`.
+
+3. **Every new flat function binding needs all four artefacts:** a DTO in `src/Dto/`, an `Api`
+   method, a unit test, and a fake-shim contract test.
+
+4. **Callbacks are events.** No polling loops in userland code. Subscribe to
+   `SteamCallbackEvent` (or a typed subclass) via the PSR-14 dispatcher.
+
+5. **No Steam Web API.** The Steam Web API is out of scope. Use direct HTTP clients or
+   `xPaw/steamid` in the consuming application.
