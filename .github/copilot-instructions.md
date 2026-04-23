@@ -13,13 +13,13 @@ composer lint                          # auto-fix code style
 composer lint:check                    # style check only (CI safe)
 composer analyse                       # PHPStan level 8 static analysis
 composer ci                            # full CI gate: lint:check + analyse + test
+composer test:coverage        # coverage report (xdebug required); enforces 80% min
+composer test:coverage-ci     # coverage + clover XML only; used in CI gate
 php bin/sync-sdk --sdk-path=/path/to/sdk  # pull SDK artifacts into generated/
 php bin/codegen                        # regenerate generated/ from steam_api.json
 make -C tests/fixtures                 # compile fake libsteam shim
 php bin/steamworks-smoke 480           # smoke test vs live Steam (Spacewar appid)
 ```
-
-> `bin/` scripts not yet implemented — created during Phase 1+2.
 
 ## Commit Convention
 
