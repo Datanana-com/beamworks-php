@@ -258,6 +258,15 @@ foreach ($api['callback_structs'] as $struct) {
     $cdef .= "} {$struct['struct']};\n\n";
 }
 
+// --- Accessor function declarations ---
+$cdef .= "/* interface accessor functions */\n";
+foreach ($api['interfaces'] as $iface) {
+    foreach ($iface['accessors'] ?? [] as $accessor) {
+        $cdef .= "void* {$accessor['name_flat']}(void);\n";
+    }
+}
+$cdef .= "\n";
+
 // --- Interface method prototypes ---
 $cdef .= "/* interface method prototypes */\n";
 foreach ($api['interfaces'] as $iface) {
