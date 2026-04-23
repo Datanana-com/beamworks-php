@@ -1,0 +1,36 @@
+name: SDK Bump
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_url:
+        description: 'Direct download URL for SDK zip'
+        required: true
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ffi
+      - run: composer install --no-interaction --prefer-dist
+      - name: Download SDK
+        env:
+          STEAMWORKS_PARTNER_COOKIE: ${{ secrets.STEAMWORKS_PARTNER_COOKIE }}
+        run: |
+          curl -L -b "steamLoginSecure=${STEAMWORKS_PARTNER_COOKIE}" \
+               "${{ github.event.inputs.sdk_url }}" -o sdk.zip
+          unzip sdk.zip -d sdk-extract
+      - run: php bin/sync-sdk --sdk-path=sdk-extract
+      - run: php bin/codegen
+      - name: Create PR
+        uses: peter-evans/create-pull-request@v6
+        with:
+          title: 'chore(sdk): bump to v${{ env.SDK_VERSION }}'
+          branch: sdk-bump-auto
+          commit-message: 'chore(sdk): bump to v${{ env.SDK_VERSION }}'
+          body: 'Automated SDK bump. Review generated/ diff only.'
+          add-paths: generated/
