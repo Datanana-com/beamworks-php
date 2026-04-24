@@ -1,0 +1,5 @@
+# Exclude dev/test artifacts from Composer dist tarballs
+/sdk export-ignore
+/tests export-ignore
+/bin export-ignore
+/.github export-ignore
