@@ -1,0 +1,208 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Agent Convention
+
+**Always start with `/caveman ultra`** — ultra-compressed communication (~75% token reduction) while preserving all technical substance.
+
+## Project Overview
+
+**beamworks-php**: PHP 8.5+ FFI bindings for Valve's Steamworks SDK (flat C API).
+- **Package**: `datanana-com/beamworks-php` (PSR-4 `DatananaCom\BeamworksPhp\`)
+- **Type**: Library exposing Steam functionality (user identity, friends, stats, achievements)
+- **Key constraint**: No C extensions; uses PHP's built-in `ext-ffi` + redistributable SDK binaries
+- **Platforms**: Linux x64, Windows x64, macOS (best-effort)
+- **PHP minimum**: 8.5; must be 64-bit
+
+## Commands
+
+All scripts in `bin/`, dependencies via Composer.
+
+```bash
+# Test
+composer test                           # full suite (unit + contract)
+composer test:unit                      # unit tests only (no FFI)
+composer test:contract                  # fake-shim tests
+composer test -- --filter=ClassName     # single test class
+composer test:coverage                  # coverage report; enforces ≥80%
+composer test:coverage-ci               # coverage + clover.xml for CI
+
+# Lint + analyze
+composer lint                           # auto-fix style (Pint)
+composer lint:check                     # style check only (CI safe)
+composer analyse                        # PHPStan level 8
+
+# CI gate
+composer ci                             # lint:check + analyse + test:coverage-ci
+
+# SDK + codegen
+php bin/sync-sdk --sdk-path=/path/to/sdk    # pull SDK into generated/
+php bin/codegen                         # regenerate generated/ from steam_api.json
+make -C tests/fixtures                  # compile fake libsteam shim (C)
+
+# Smoke test (requires live Steam client + Spacewar appid 480)
+php bin/steamworks-smoke 480
+```
+
+## Architecture — Three Strict Layers
+
+**Golden rule**: Code flows top→bottom only. Never skip a layer.
+
+```
+SteamClient          ← init/shutdown, Fiber pump, PSR-14 dispatch
+    ↓
+SteamApi\*           ← typed wrappers per interface (User, Friends, UserStats)
+    ↓                  returns DTOs; marshals strings/pointers
+SteamFFI             ← raw FFI::cdef; ->call(), ->ffi() escape hatch
+    ↓
+generated/           ← codegen output (NEVER commit, never hand-edit)
+```
+
+### Layer 1: `SteamFFI` (`src/Ffi/`)
+
+Singleton that wraps `\FFI` directly. Methods:
+- `SteamFFI::load(?cdefPath, ?libPath, ?LoggerInterface)` — resolves paths, runs `CdefPreprocessor`, loads cdef + lib; throws `SteamLibraryNotFoundException` / `SteamCdefException`
+- `->call(string $fn, ...$args)` — invoke flat Steam function by name
+- `->newCdata(string $type)` — allocate C value
+- `->addr($cdata)`, `->toString($cdata)` — take pointer, convert C string
+
+**CdefPreprocessor**: Strips `#include`, `#pragma`, `#define`, comments. Validates no C++ syntax survives.
+
+### Layer 2: `SteamApi\*` (`src/Api/`, `src/Dto/`)
+
+One class per Steam interface. Each:
+- Receives `SteamFFI` at construction
+- Calls accessor (e.g. `SteamAPI_SteamUser_v023`) to get interface pointer
+- Wraps methods as typed PHP methods
+
+Responsibilities:
+- Allocate `CData` buffers for out-params
+- Marshal PHP ↔ C strings
+- Return **DTOs** (not raw `CData`): `SteamId`, `AuthTicketHandle`, etc.
+- Convert `uint8_t` bool → PHP `bool`
+- Return `null` for "not found" signals
+
+Implemented interfaces:
+- `User`: `getSteamId()`, `isLoggedOn()`, `getAuthTicketForWebApi()`
+- `Friends`: `getPersonaName()`, `getFriendPersonaName()`, `getFriendCount()`
+- `UserStats`: `getStatInt()`, `setAchievement()`, `storeStats()`, etc.
+
+### Layer 3: `SteamClient` (`src/SteamClient.php`)
+
+User-facing entry point. Responsibilities:
+- `SteamClient::create(?EventDispatcher, ?SteamFFI, ?LoggerInterface)` — factory; logger forwarded to FFI::load()
+- `->init(int $appId)` — write `steam_appid.txt`, call `SteamAPI_InitFlat`, enable manual dispatch; throws `SteamInitException`
+- `->start(int $intervalMs = 16)` — spawn Fiber pump
+- `->tick()` — resume Fiber one frame; drive loop manually (Octane/daemon mode)
+- `->shutdown()` — graceful shutdown + `SteamAPI_Shutdown`
+
+**Callback pump** (inside Fiber): Manual dispatch mode (`SteamAPI_ManualDispatch_RunFrame`, `GetNextCallback`, `FreeLastCallback`). Dispatches as PSR-14 `SteamCallbackEvent`. Only mechanism to deliver callbacks to userland.
+
+### Generated Artifacts (`generated/`)
+
+Produced by `bin/sync-sdk` + `bin/codegen`. Gitignored. Never commit, never hand-edit.
+
+| File | Purpose |
+|------|---------|
+| `steam_api.cdef.h` | Preprocessed C header for `FFI::cdef` (no C++, no macros) |
+| `SteamTypes.php` | PHP enums + constants (`EResult`, `k_iCallbackXxx`, etc.) |
+| `CallbackRegistry.php` | `callbackId → struct name` map for pump dispatcher |
+
+Source of truth: `steam_api.json` from SDK.
+
+## Golden Rules
+
+1. **Never call FFI from userland** — always through `SteamApi\*` wrappers. If wrapper missing, add one instead of reaching through `SteamFFI::ffi()`.
+
+2. **Never hand-edit or commit `generated/`** — modify codegen templates in `src/Codegen/` or `bin/codegen`, re-run `bin/codegen`.
+
+3. **Every new flat function binding needs all four**:
+   - DTO in `src/Dto/`
+   - Method in `src/Api/`
+   - Unit test in `tests/Unit/Api/`
+   - Contract test stub in `tests/Contract/`
+
+4. **Callbacks are events** — no polling in userland. Subscribe to `SteamCallbackEvent` via PSR-14 `EventDispatcherInterface`.
+
+5. **No Steam Web API** — out of scope. Use direct HTTP or `xPaw/steamid` in consuming app.
+
+## When to Work Where
+
+| Task | Where | Reference |
+|------|-------|-----------|
+| Add new Steam interface binding | `src/Api/`, `src/Dto/`, tests | `.github/instructions/api-wrappers.instructions.md` |
+| Fix codegen output | `src/Codegen/TypeMap.php` or `Overrides.php`, re-run `bin/codegen` | `.github/instructions/codegen.instructions.md` |
+| Fix FFI load/preprocessor | `src/Ffi/` | `.github/instructions/ffi.instructions.md` |
+| Add new callback event | `src/Events/` | `.github/instructions/callbacks.instructions.md` |
+| Bump SDK version | `bin/sync-sdk` + `bin/codegen` | `.github/instructions/sdk-sync.instructions.md` |
+
+## Commit Convention
+
+Conventional Commits: `<type>(<scope>): <summary>` ≤50 chars.
+
+Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`, `style`, `revert`.
+
+Always append trailer:
+```
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+```
+
+Use `/caveman-commit` skill to generate.
+
+## Codegen Details
+
+**Type mapping** (`src/Codegen/TypeMap.php`):
+- `bool` → `uint8_t` (PHP FFI bug with C bool)
+- `CSteamID`, `CGameID` → `uint64_t`
+- `const char *` → unchanged; use `FFI::string()` in PHP
+- Nested C++ enums → `int32_t` + PHP enum
+- `char[N]` → unchanged
+
+**Edge cases** (`src/Codegen/Overrides.php`): Allowlist of deprecated functions to exclude; struct layout overrides where JSON disagrees with reality.
+
+## Testing Strategy
+
+- **Unit tests** (`tests/Unit/`): No FFI. Coverage: codegen, preprocessor, type map, callback registry.
+- **Contract tests** (`tests/Contract/`): Fake `libsteam_api` shim (compiled from `tests/fixtures/libsteam_fake.c`) returns deterministic values. Validates cdef loads and calls round-trip without live Steam client.
+- **Smoke test** (`bin/steamworks-smoke 480`): Requires live Steam client + Spacewar (appid 480). Local validation only, not in CI.
+
+## Session Continuity
+
+If `SESSION_HANDOFF.md` exists in repo root:
+1. Read it before making changes
+2. Contains: current task, completed steps, next steps, blockers
+3. Update or create after work completes with current state
+
+If no handoff exists, start from `git status` and `git log --oneline -10`.
+
+## Api Interface Priority
+
+Order for new `src/Api/` wrappers:
+1. `User` — identity, auth tickets
+2. `Friends` — persona names
+3. `UserStats` — achievements, stats
+4. `Apps` / `Utils` — DLC, overlay, language
+5. `RemoteStorage` — cloud saves
+6. `Inventory` — item-based features
+7. `UGC` — Workshop
+8. `Input` — controller (lowest)
+
+## SDK & Generated Artifacts
+
+- `sdk/` — gitignored; local dev copy, never committed
+- `generated/` — gitignored; produced by `bin/sync-sdk` + `bin/codegen`; included in Composer tarballs, not git
+- SDK version tracked in `generated/sdk-version.json`
+- Targets: Linux x64 + Windows x64; macOS best-effort; no 32-bit PHP
+
+## Namespace Map
+
+- `DatananaCom\BeamworksPhp\Ffi\` — `SteamFFI`, `CdefPreprocessor`, `SteamFFIInterface`
+- `DatananaCom\BeamworksPhp\Codegen\` — `TypeMap`, `Overrides`, codegen script logic
+- `DatananaCom\BeamworksPhp\Api\` — one class per Steam interface
+- `DatananaCom\BeamworksPhp\Dto\` — value objects returned by Api wrappers
+- `DatananaCom\BeamworksPhp\Events\` — `SteamCallbackEvent`, `SteamEventDispatcher`, `SteamCallbackId` enum
+- `DatananaCom\BeamworksPhp\Exception\` — `SteamException` base + `SteamInitException`, `SteamLibraryNotFoundException`, `SteamCdefException`, `SteamCallResultException`
+- `DatananaCom\BeamworksPhp\CallResult\` — `CallResultHandle` for async returns
+- `DatananaCom\BeamworksPhp\Generated\` — `SteamTypes`, `CallbackRegistry` (codegen output)
+- `DatananaCom\BeamworksPhp\` — `SteamClient` (user-facing entry point)

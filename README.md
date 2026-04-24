@@ -1,11 +1,11 @@
 # beamworks-php — PHP FFI bindings for Valve's Steamworks SDK
 
-Use Steamworks from PHP 8.3+ with zero C extensions — just PHP's built-in `ext-ffi` and the
+Use Steamworks from PHP 8.5+ with zero C extensions — just PHP's built-in `ext-ffi` and the
 redistributable Steamworks SDK binaries.
 
 ## Requirements
 
-- PHP 8.3+ (64-bit only — 32-bit is not supported)
+- PHP 8.5+ (64-bit only — 32-bit is not supported)
 - `ext-ffi` enabled
 - Steamworks SDK 1.60+ — requires [Steamworks partner access](https://partner.steamgames.com/)
 - Linux x64 or Windows x64 (macOS best-effort)
@@ -68,12 +68,15 @@ $stats->storeStats(); // commit to Steam servers
 
 ```php
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
+use DatananaCom\BeamworksPhp\Events\SteamCallbackId;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\SteamClient;
 
 $dispatcher = new SteamEventDispatcher();
 $dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent $event): void {
-    echo "Callback: {$event->structName} (id={$event->callbackId})\n";
+    if ($event->callbackId === SteamCallbackId::UserStatsReceived->value) {
+        echo "Stats received for user\n";
+    }
 });
 
 $client = SteamClient::create($dispatcher);
@@ -85,6 +88,38 @@ while (true) {
     $client->tick();
     usleep(16_000); // ~60 fps
 }
+```
+
+### Error handling
+
+All exceptions extend `SteamException` (itself a `\RuntimeException`), so existing
+`catch (\RuntimeException)` blocks still work. For finer-grained handling:
+
+```php
+use DatananaCom\BeamworksPhp\Exception\SteamInitException;
+use DatananaCom\BeamworksPhp\Exception\SteamLibraryNotFoundException;
+
+try {
+    $client->init(480);
+} catch (SteamLibraryNotFoundException $e) {
+    // SDK binary not found — run bin/sync-sdk
+} catch (SteamInitException $e) {
+    // Steam not running or appId invalid
+}
+```
+
+### Logging (PSR-3)
+
+Pass any PSR-3 logger to observe init, pump, and callback dispatch:
+
+```php
+use Monolog\Logger;
+use Monolog\Handler\StreamHandler;
+
+$logger = new Logger('steam');
+$logger->pushHandler(new StreamHandler('php://stderr'));
+
+$client = SteamClient::create(logger: $logger);
 ```
 
 ## Architecture

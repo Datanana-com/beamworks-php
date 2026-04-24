@@ -26,7 +26,7 @@ a small, safe API to the layers above:
 
 | Method | Purpose |
 |---|---|
-| `SteamFFI::load(?string $cdefPath, ?string $libPath): self` | Singleton factory. Resolves paths from `generated/`, the `STEAMWORKS_LIB_PATH` env var, or explicit arguments. |
+| `SteamFFI::load(?string $cdefPath, ?string $libPath, ?LoggerInterface $logger): self` | Singleton factory. Resolves paths from `generated/`, the `STEAMWORKS_LIB_PATH` env var, or explicit arguments. Logs resolution path at `debug` level. |
 | `->call(string $fn, mixed ...$args): mixed` | Invoke a flat Steam function by name. |
 | `->ffi(): object` | Raw `\FFI` escape hatch — use only when the typed wrappers fall short. |
 | `->newCdata(string $type): mixed` | Allocate a C value (`\FFI::new()`). |
@@ -35,8 +35,9 @@ a small, safe API to the layers above:
 
 `SteamFFI::load()` also runs `CdefPreprocessor` over the header before passing it to `FFI::cdef()`.
 The preprocessor strips `#include`, `#pragma`, `#define`, and C/C++ comments — anything that
-`FFI::cdef` cannot parse. It then validates the result and throws a `\RuntimeException` if any C++
-syntax (classes, namespaces, default arguments) survives.
+`FFI::cdef` cannot parse. It then validates the result and throws `SteamCdefException` if any C++
+syntax (classes, namespaces, default arguments) survives. Missing library throws
+`SteamLibraryNotFoundException`.
 
 **Library resolution order:**
 1. Explicit `$libPath` argument.
@@ -72,10 +73,12 @@ Currently implemented interfaces:
 
 The user-facing entry point. Responsibilities:
 
-- **`SteamClient::create(?EventDispatcherInterface, ?SteamFFIInterface)`** — factory; wires FFI
-  and dispatcher together.
+- **`SteamClient::create(?EventDispatcherInterface, ?SteamFFIInterface, ?LoggerInterface)`** —
+  factory; wires FFI and dispatcher together. Logger is forwarded to `SteamFFI::load()` when
+  auto-resolving FFI.
 - **`->init(int $appId)`** — writes `steam_appid.txt` if absent, calls `SteamAPI_InitFlat`,
-  enables manual dispatch mode, and registers a shutdown hook.
+  enables manual dispatch mode, and registers a shutdown hook. Throws `SteamInitException` on
+  failure.
 - **`->start(int $intervalMs = 16)`** — spawns a PHP `Fiber` that loops: run one frame, suspend,
   repeat. The caller drives the loop by calling `->tick()`.
 - **`->tick()`** — resume the Fiber by one frame. Use this in Octane / daemon event loops where
@@ -111,6 +114,34 @@ injected instead.
 | `CallbackRegistry.php` | `int callbackId => string structName` map used by the pump dispatcher. |
 
 The codegen source of truth is `steam_api.json` from the SDK. See [sdk-sync.md](sdk-sync.md).
+
+---
+
+## Exception hierarchy (`src/Exception/`)
+
+All library exceptions extend `SteamException extends \RuntimeException`. Existing
+`catch (\RuntimeException)` blocks continue to work.
+
+| Exception | Thrown by | Condition |
+|---|---|---|
+| `SteamLibraryNotFoundException` | `SteamFFI::load()` | 32-bit PHP, explicit lib path missing, auto-detect failed |
+| `SteamCdefException` | `SteamFFI::load()` | cdef header missing or contains C++ syntax after preprocessing |
+| `SteamInitException` | `SteamClient::init()` | `SteamAPI_InitFlat` returns non-zero |
+| `SteamCallResultException` | `CallResultHandle::await()` | pump called `reject()` on the handle |
+
+---
+
+## `SteamCallbackId` enum (`src/Events/`)
+
+A PHP 8.1 backed `enum SteamCallbackId: int` exposing the stable, well-known callback IDs. Use
+instead of magic integers in listener code:
+
+```php
+if ($event->callbackId === SteamCallbackId::UserStatsReceived->value) { ... }
+```
+
+Values mirror the SDK constants and rarely change between SDK versions. The full set of callback
+IDs for generated structs is in `Generated\CallbackRegistry`.
 
 ---
 
