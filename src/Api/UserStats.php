@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace DatananaCom\BeamworksPhp\Api;
 
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
+use DatananaCom\BeamworksPhp\Events\SteamCallbackId;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 
 final class UserStats
 {
-    /** Callback ID for UserStatsReceived_t = 1101 */
-    private const CALLBACK_USER_STATS_RECEIVED = 1101;
-
     private mixed $self;
 
     public function __construct(private readonly SteamFFIInterface $ffi)
@@ -26,7 +24,7 @@ final class UserStats
     {
         $callId = $this->ffi->call('SteamAPI_ISteamUserStats_RequestUserStats', $this->self, $steamId);
 
-        return new CallResultHandle((int) $callId, self::CALLBACK_USER_STATS_RECEIVED);
+        return new CallResultHandle((int) $callId, SteamCallbackId::UserStatsReceived->value);
     }
 
     public function getStatInt(string $name): ?int

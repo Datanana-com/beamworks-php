@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DatananaCom\BeamworksPhp\CallResult;
 
+use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
+
 final class CallResultHandle
 {
     private bool $ready = false;
@@ -40,7 +42,7 @@ final class CallResultHandle
      * Suspend the current Fiber until this call result is resolved.
      * Must be called from within a Fiber (e.g. inside a SteamClient::start() pump).
      *
-     * @throws \RuntimeException if the call failed
+     * @throws SteamCallResultException if the call failed
      * @throws \FiberError if called outside a Fiber
      */
     public function await(): mixed
@@ -49,7 +51,7 @@ final class CallResultHandle
             \Fiber::suspend();
         }
         if ($this->error !== null) {
-            throw new \RuntimeException("CallResult failed: {$this->error}");
+            throw new SteamCallResultException("CallResult failed: {$this->error}");
         }
 
         return $this->result;

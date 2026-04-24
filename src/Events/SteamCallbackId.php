@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DatananaCom\BeamworksPhp\Events;
+
+enum SteamCallbackId: int
+{
+    case GetAuthSessionTicketResponse = 163;
+    case PersonaStateChange = 304;
+    case UserStatsReceived = 1101;
+    case UserStatsStored = 1102;
+    case UserAchievementStored = 1103;
+    case NumberOfCurrentPlayers = 1107;
+    case GlobalAchievementPercentagesReady = 1110;
+}

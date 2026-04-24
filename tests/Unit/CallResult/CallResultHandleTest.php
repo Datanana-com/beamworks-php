@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
+use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
 
 describe('CallResultHandle', function () {
     it('isReady() returns false on construction', function () {
@@ -37,7 +38,7 @@ describe('CallResultHandle', function () {
         expect($fiber->getReturn())->toBe('my data');
     });
 
-    it('await() throws RuntimeException after reject() inside a Fiber', function () {
+    it('await() throws SteamCallResultException after reject() inside a Fiber', function () {
         $handle = new CallResultHandle(99, 202);
         $handle->reject('API call failed');
 
@@ -46,7 +47,7 @@ describe('CallResultHandle', function () {
         });
 
         expect(fn () => $fiber->start())
-            ->toThrow(RuntimeException::class, 'CallResult failed: API call failed');
+            ->toThrow(SteamCallResultException::class, 'CallResult failed: API call failed');
     });
 
     it('exposes callId and expectedCallbackId as readonly properties', function () {

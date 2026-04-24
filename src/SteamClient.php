@@ -7,10 +7,13 @@ namespace DatananaCom\BeamworksPhp;
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\Generated\CallbackRegistry;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 final class SteamClient
 {
@@ -27,6 +30,7 @@ final class SteamClient
     public function __construct(
         private readonly SteamFFIInterface $ffi,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly LoggerInterface $logger = new NullLogger,
     ) {}
 
     /**
@@ -35,10 +39,14 @@ final class SteamClient
     public static function create(
         ?EventDispatcherInterface $dispatcher = null,
         ?SteamFFIInterface $ffi = null,
+        ?LoggerInterface $logger = null,
     ): self {
+        $logger ??= new NullLogger;
+
         return new self(
-            $ffi ?? SteamFFI::load(),
+            $ffi ?? SteamFFI::load(logger: $logger),
             $dispatcher ?? new SteamEventDispatcher,
+            $logger,
         );
     }
 
@@ -48,13 +56,15 @@ final class SteamClient
      * Writes steam_appid.txt to CWD if not present (dev convenience).
      * Calls SteamAPI_InitFlat. Registers shutdown hook for SteamAPI_Shutdown.
      *
-     * @throws \RuntimeException if Steam init fails
+     * @throws SteamInitException if Steam init fails
      */
     public function init(int $appId): void
     {
         if ($this->initialized) {
             return;
         }
+
+        $this->logger->info('Steam init starting', ['appId' => $appId]);
 
         $appIdFile = getcwd().DIRECTORY_SEPARATOR.'steam_appid.txt';
         if (! file_exists($appIdFile)) {
@@ -67,11 +77,13 @@ final class SteamClient
         // ESteamAPIInitResult: 0 = k_ESteamAPIInitResult_OK
         if ($result !== 0) {
             $msg = $this->ffi->toString($errMsg);
-            throw new \RuntimeException("SteamAPI_InitFlat failed: {$msg}");
+            $this->logger->error('Steam init failed: {msg}', ['msg' => $msg]);
+            throw new SteamInitException("SteamAPI_InitFlat failed: {$msg}");
         }
 
         $this->ffi->call('SteamAPI_ManualDispatch_Init');
         $this->initialized = true;
+        $this->logger->info('Steam init OK');
 
         register_shutdown_function(function (): void {
             $this->shutdown();
@@ -91,6 +103,7 @@ final class SteamClient
         $this->stop();
         $this->ffi->call('SteamAPI_Shutdown');
         $this->initialized = false;
+        $this->logger->info('Steam shutdown');
     }
 
     /**
@@ -130,6 +143,7 @@ final class SteamClient
         });
 
         $this->fiber->start();
+        $this->logger->info('Steam pump started');
     }
 
     /**
@@ -156,6 +170,7 @@ final class SteamClient
         }
 
         $this->fiber = null;
+        $this->logger->info('Steam pump stopped');
     }
 
     public function isInitialized(): bool
@@ -177,6 +192,8 @@ final class SteamClient
             $structName = class_exists(CallbackRegistry::class)
                 ? CallbackRegistry::getStruct($callbackId)
                 : null;
+
+            $this->logger->debug('Steam callback', ['id' => $callbackId, 'struct' => $structName ?? 'Unknown']);
 
             $event = new SteamCallbackEvent($callbackId, $structName ?? 'Unknown', $callbackMsg);
             $this->dispatcher->dispatch($event);

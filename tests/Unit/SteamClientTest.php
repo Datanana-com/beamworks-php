@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
 
@@ -84,7 +85,7 @@ describe('SteamClient::init()', function () {
         expect($calls['SteamAPI_ManualDispatch_Init'] ?? 0)->toBe(1);
     });
 
-    it('throws RuntimeException when SteamAPI_InitFlat returns non-zero', function () {
+    it('throws SteamInitException when SteamAPI_InitFlat returns non-zero', function () {
         $ffi = new class implements SteamFFIInterface
         {
             public function call(string $fn, mixed ...$args): mixed
@@ -116,7 +117,7 @@ describe('SteamClient::init()', function () {
         $client = new SteamClient($ffi, new SteamEventDispatcher);
 
         expect(fn () => $client->init(480))
-            ->toThrow(RuntimeException::class, 'SteamAPI_InitFlat failed');
+            ->toThrow(SteamInitException::class, 'SteamAPI_InitFlat failed');
     });
 });
 

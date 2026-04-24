@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use DatananaCom\BeamworksPhp\Exception\SteamCdefException;
+use DatananaCom\BeamworksPhp\Exception\SteamLibraryNotFoundException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 
 // ---------------------------------------------------------------------------
@@ -41,7 +43,7 @@ afterEach(function (): void {
 
 describe('SteamFFI::load()', function (): void {
 
-    it('throws RuntimeException on 32-bit PHP', function (): void {
+    it('throws SteamLibraryNotFoundException on 32-bit PHP', function (): void {
         // We cannot actually run on 32-bit PHP, so we verify the guard text
         // exists in the source rather than executing it.
         $source = file_get_contents(
@@ -52,16 +54,16 @@ describe('SteamFFI::load()', function (): void {
             ->toContain('32-bit is not supported');
     });
 
-    it('throws RuntimeException when cdef header is missing', function (): void {
+    it('throws SteamCdefException when cdef header is missing', function (): void {
         expect(fn () => SteamFFI::load('/nonexistent/steam_api.cdef.h', '/fake/lib.so'))
-            ->toThrow(RuntimeException::class, 'not found');
+            ->toThrow(SteamCdefException::class, 'not found');
     });
 
     it('cdef error message names the missing path and suggests bin/codegen', function (): void {
         $caught = null;
         try {
             SteamFFI::load('/nonexistent/steam_api.cdef.h', '/fake/lib.so');
-        } catch (RuntimeException $e) {
+        } catch (SteamCdefException $e) {
             $caught = $e;
         }
 
@@ -71,12 +73,12 @@ describe('SteamFFI::load()', function (): void {
             ->toContain('bin/codegen');
     });
 
-    it('throws RuntimeException when explicit lib path does not exist', function (): void {
+    it('throws SteamLibraryNotFoundException when explicit lib path does not exist', function (): void {
         $cdef = makeTempCdef();
         $this->tempFiles[] = $cdef;
 
         expect(fn () => SteamFFI::load($cdef, '/nonexistent/libsteam_api.so'))
-            ->toThrow(RuntimeException::class, 'not found');
+            ->toThrow(SteamLibraryNotFoundException::class, 'not found');
     });
 
     it('lib error message names the missing path and suggests bin/sync-sdk', function (): void {
@@ -86,7 +88,7 @@ describe('SteamFFI::load()', function (): void {
         $caught = null;
         try {
             SteamFFI::load($cdef, '/nonexistent/libsteam_api.so');
-        } catch (RuntimeException $e) {
+        } catch (SteamLibraryNotFoundException $e) {
             $caught = $e;
         }
 
@@ -96,7 +98,7 @@ describe('SteamFFI::load()', function (): void {
             ->toContain('bin/sync-sdk');
     });
 
-    it('throws RuntimeException when no lib path is found via auto-detection', function (): void {
+    it('throws SteamException when no lib path is found via auto-detection', function (): void {
         $cdef = makeTempCdef();
         $this->tempFiles[] = $cdef;
 
@@ -112,7 +114,7 @@ describe('SteamFFI::load()', function (): void {
             try {
                 // Pass null for lib so auto-detection runs; on machines that
                 // have the real SDK under generated/bin/ this will instead
-                // fail at FFI::cdef — accept either RuntimeException.
+                // fail at FFI::cdef — accept either SteamException subtype.
                 SteamFFI::load($cdef, null);
             } catch (RuntimeException $e) {
                 $exception = $e;
@@ -149,12 +151,12 @@ describe('SteamFFI::reset()', function (): void {
         // Both calls must throw (cdef missing) — confirming the second load()
         // is not short-circuited by a cached null from the first.
         expect(fn () => SteamFFI::load('/nonexistent/a.h', '/fake/lib.so'))
-            ->toThrow(RuntimeException::class);
+            ->toThrow(SteamCdefException::class);
 
         SteamFFI::reset();
 
         expect(fn () => SteamFFI::load('/nonexistent/b.h', '/fake/lib.so'))
-            ->toThrow(RuntimeException::class);
+            ->toThrow(SteamCdefException::class);
     });
 
 });
