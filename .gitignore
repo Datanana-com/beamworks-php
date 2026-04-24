@@ -7,3 +7,7 @@
 /coverage-html
 /coverage-clover.xml
 /.phpunit.cache
+
+/tests/fixtures/*.dll
+/tests/fixtures/*.so
+/tests/fixtures/*.dylib
