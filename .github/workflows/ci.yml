@@ -43,7 +43,7 @@ jobs:
         run: sudo apt-get install -y gcc make
 
       - name: Compile fake shim
-        run: make -C tests/fixtures
+        run: make -C tests/Fixtures
 
       - name: Run tests
         run: ./vendor/bin/pest
