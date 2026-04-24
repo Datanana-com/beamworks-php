@@ -18,33 +18,33 @@ final class CdefPreprocessor
         $header = str_replace("\r", "\n", $header);
 
         // 2. Remove /* */ block comments (including multi-line)
-        $header = preg_replace('/\/\*.*?\*\//s', '', $header);
+        $header = preg_replace('/\/\*.*?\*\//s', '', $header) ?? $header;
 
         // 3. Remove // single-line comments (inline and standalone)
-        $header = preg_replace('/\/\/[^\n]*/', '', $header);
+        $header = preg_replace('/\/\/[^\n]*/', '', $header) ?? $header;
 
         // 4. Remove multi-line #define continuations first (lines ending with \)
-        $header = preg_replace('/#define\b[^\n]*(?:\\\\\n[^\n]*)*/m', '', $header);
+        $header = preg_replace('/#define\b[^\n]*(?:\\\\\n[^\n]*)*/m', '', $header) ?? $header;
 
         // 5. Remove preprocessor directives (lines starting with #)
-        $header = preg_replace('/^[ \t]*#[^\n]*/m', '', $header);
+        $header = preg_replace('/^[ \t]*#[^\n]*/m', '', $header) ?? $header;
 
         // 6. Remove known macro keywords used as type qualifiers / decorators
-        $header = preg_replace('/\bS_API\b/', '', $header);
-        $header = preg_replace('/\bS_CALLTYPE\b/', '', $header);
-        $header = preg_replace('/\bSTEAMAPI_API\b/', '', $header);
+        $header = preg_replace('/\bS_API\b/', '', $header) ?? $header;
+        $header = preg_replace('/\bS_CALLTYPE\b/', '', $header) ?? $header;
+        $header = preg_replace('/\bSTEAMAPI_API\b/', '', $header) ?? $header;
 
         // 7. Remove extern "C" { ... } wrappers — keep interior
-        $header = preg_replace('/extern\s+"C"\s*\{/', '', $header);
+        $header = preg_replace('/extern\s+"C"\s*\{/', '', $header) ?? $header;
         // Matching closing brace is tricky without full parsing; leave bare } —
         // handled by collapsing multiple blank lines below
 
         // 8. Remove default argument values: = <expr> before ) or ,
         // e.g. HSteamPipe hSteamPipe = k_HSteamPipeInvalid
-        $header = preg_replace('/\s*=\s*[^,);]+(?=[,)])/', '', $header);
+        $header = preg_replace('/\s*=\s*[^,);]+(?=[,)])/', '', $header) ?? $header;
 
         // 9. Collapse multiple blank lines to single blank line
-        $header = preg_replace('/\n{3,}/', "\n\n", $header);
+        $header = preg_replace('/\n{3,}/', "\n\n", $header) ?? $header;
 
         // 10. Trim leading/trailing whitespace
         $header = trim($header);
@@ -63,16 +63,16 @@ final class CdefPreprocessor
         $violations = [];
 
         $cppPatterns = [
-            '/\bclass\b/'      => 'C++ class keyword',
-            '/\bnamespace\b/'  => 'C++ namespace keyword',
-            '/\btemplate\b/'   => 'C++ template keyword',
-            '/\bvirtual\b/'    => 'C++ virtual keyword',
-            '/\bexplicit\b/'   => 'C++ explicit keyword',
-            '/\boverride\b/'   => 'C++ override keyword',
-            '/\btypename\b/'   => 'C++ typename keyword',
-            '/#include\b/'     => '#include directive',
-            '/#define\b/'      => '#define directive',
-            '/extern\s+"C"/'   => 'extern "C" wrapper',
+            '/\bclass\b/' => 'C++ class keyword',
+            '/\bnamespace\b/' => 'C++ namespace keyword',
+            '/\btemplate\b/' => 'C++ template keyword',
+            '/\bvirtual\b/' => 'C++ virtual keyword',
+            '/\bexplicit\b/' => 'C++ explicit keyword',
+            '/\boverride\b/' => 'C++ override keyword',
+            '/\btypename\b/' => 'C++ typename keyword',
+            '/#include\b/' => '#include directive',
+            '/#define\b/' => '#define directive',
+            '/extern\s+"C"/' => 'extern "C" wrapper',
         ];
 
         foreach ($cppPatterns as $pattern => $label) {

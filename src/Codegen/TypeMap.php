@@ -7,11 +7,11 @@ namespace DatananaCom\BeamworksPhp\Codegen;
 final class TypeMap
 {
     private const DIRECT = [
-        'bool'           => 'uint8_t',
-        'CSteamID'       => 'uint64_t',
-        'CGameID'        => 'uint64_t',
+        'bool' => 'uint8_t',
+        'CSteamID' => 'uint64_t',
+        'CGameID' => 'uint64_t',
         'uint64_steamid' => 'uint64_t',
-        'uint64_gameid'  => 'uint64_t',
+        'uint64_gameid' => 'uint64_t',
     ];
 
     public static function resolve(string $type): string
@@ -31,8 +31,8 @@ final class TypeMap
         // Direct token substitution (whole word match)
         foreach (self::DIRECT as $from => $to) {
             // Use word boundary replacement to avoid partial matches
-            $replaced = preg_replace('/\b' . preg_quote($from, '/') . '\b/', $to, $trimmed);
-            if ($replaced !== $trimmed) {
+            $replaced = preg_replace('/\b'.preg_quote($from, '/').'\b/', $to, $trimmed);
+            if ($replaced !== null && $replaced !== $trimmed) {
                 return $replaced;
             }
         }

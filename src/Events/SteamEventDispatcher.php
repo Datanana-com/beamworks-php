@@ -10,15 +10,15 @@ use Psr\EventDispatcher\StoppableEventInterface;
 
 final class SteamEventDispatcher implements EventDispatcherInterface, ListenerProviderInterface
 {
-    /** @var array<class-string, list<callable>> */
+    /** @var array<string, list<callable(object): mixed>> */
     private array $listeners = [];
 
+    /** @param callable(object): mixed $listener */
     public function addListener(string $eventClass, callable $listener): void
     {
         $this->listeners[$eventClass][] = $listener;
     }
 
-    /** @param object $event */
     public function dispatch(object $event): object
     {
         $listeners = $this->listeners[$event::class] ?? [];

@@ -1,14 +1,8 @@
-includes:
-    - vendor/larastan/larastan/extension.neon
-
 parameters:
     level: 8
 
     paths:
         - src
-
-    checkMissingIterableValueType: true
-    treatPhpDocTypesAsCertain: true
 
     parallel:
         maximumNumberOfProcesses: 4

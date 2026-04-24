@@ -10,28 +10,26 @@ final class Overrides
      * Flat function names to exclude from codegen output.
      * Add deprecated, Valve-internal, or layout-unsafe functions here.
      *
-     * @var array<string>
+     * @var list<string>
      */
-    private const EXCLUDED_FUNCTIONS = [
-        // Example: 'SteamAPI_ISteamClient_GetISteamGenericInterface',
-    ];
+    private const EXCLUDED_FUNCTIONS = [];
 
     /**
      * Struct names where JSON field layout disagrees with binary reality.
      *
-     * @var array<string>
+     * @var list<string>
      */
-    private const EXCLUDED_STRUCTS = [
-        // Example: 'SteamNetworkPingLocation_t',
-    ];
+    private const EXCLUDED_STRUCTS = [];
 
     public static function isFunctionExcluded(string $flatName): bool
     {
+        // @phpstan-ignore-next-line (list is intentionally empty until populated)
         return in_array($flatName, self::EXCLUDED_FUNCTIONS, true);
     }
 
     public static function isStructExcluded(string $structName): bool
     {
+        // @phpstan-ignore-next-line (list is intentionally empty until populated)
         return in_array($structName, self::EXCLUDED_STRUCTS, true);
     }
 }

@@ -9,12 +9,14 @@ use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
+use DatananaCom\BeamworksPhp\Generated\CallbackRegistry;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 final class SteamClient
 {
     private bool $initialized = false;
 
+    /** @var \Fiber<void, void, void, void>|null */
     private ?\Fiber $fiber = null;
 
     private bool $stopRequested = false;
@@ -36,7 +38,7 @@ final class SteamClient
     ): self {
         return new self(
             $ffi ?? SteamFFI::load(),
-            $dispatcher ?? new SteamEventDispatcher(),
+            $dispatcher ?? new SteamEventDispatcher,
         );
     }
 
@@ -54,8 +56,8 @@ final class SteamClient
             return;
         }
 
-        $appIdFile = getcwd() . DIRECTORY_SEPARATOR . 'steam_appid.txt';
-        if (!file_exists($appIdFile)) {
+        $appIdFile = getcwd().DIRECTORY_SEPARATOR.'steam_appid.txt';
+        if (! file_exists($appIdFile)) {
             file_put_contents($appIdFile, (string) $appId);
         }
 
@@ -82,7 +84,7 @@ final class SteamClient
      */
     public function shutdown(): void
     {
-        if (!$this->initialized) {
+        if (! $this->initialized) {
             return;
         }
 
@@ -118,10 +120,10 @@ final class SteamClient
 
         $this->stopRequested = false;
 
-        $this->fiber = new \Fiber(function () use ($intervalMs): void {
+        $this->fiber = new \Fiber(function (): void {
             $pipe = $this->ffi->call('SteamAPI_GetHSteamPipe');
 
-            while (!$this->stopRequested) {
+            while (! $this->stopRequested) {
                 $this->drainCallbacks($pipe);
                 \Fiber::suspend();
             }
@@ -172,8 +174,8 @@ final class SteamClient
 
             $this->resolveCallResults($callbackId, $callbackMsg);
 
-            $structName = class_exists(\DatananaCom\BeamworksPhp\Generated\CallbackRegistry::class)
-                ? \DatananaCom\BeamworksPhp\Generated\CallbackRegistry::getStruct($callbackId)
+            $structName = class_exists(CallbackRegistry::class)
+                ? CallbackRegistry::getStruct($callbackId)
                 : null;
 
             $event = new SteamCallbackEvent($callbackId, $structName ?? 'Unknown', $callbackMsg);
