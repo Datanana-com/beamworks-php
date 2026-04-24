@@ -68,8 +68,7 @@ describe('Friends', function () {
 
             expect($name)->toBe('TestPlayer');
 
-            $call = collect($ffi->calls)
-                ->first(fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetPersonaName');
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetPersonaName'))[0] ?? null;
             expect($call)->not->toBeNull();
         });
     });
@@ -84,8 +83,7 @@ describe('Friends', function () {
 
             expect($name)->toBe('FriendName');
 
-            $call = collect($ffi->calls)
-                ->first(fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetFriendPersonaName');
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetFriendPersonaName'))[0] ?? null;
             expect($call['args'][1])->toBe(76561198000000002);
         });
     });
@@ -106,8 +104,7 @@ describe('Friends', function () {
 
             $friends->getFriendCount(8);
 
-            $call = collect($ffi->calls)
-                ->first(fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetFriendCount');
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamFriends_GetFriendCount'))[0] ?? null;
             expect($call['args'][1])->toBe(8);
         });
     });

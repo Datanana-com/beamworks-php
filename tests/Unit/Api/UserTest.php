@@ -101,8 +101,7 @@ describe('User', function () {
 
             $user->getAuthTicketForWebApi('my-service');
 
-            $ticketCall = collect($ffi->calls)
-                ->first(fn ($c) => $c['fn'] === 'SteamAPI_ISteamUser_GetAuthTicketForWebApi');
+            $ticketCall = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamUser_GetAuthTicketForWebApi'))[0] ?? null;
 
             expect($ticketCall['args'][1])->toBe('my-service');
         });
