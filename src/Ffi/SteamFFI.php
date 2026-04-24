@@ -139,25 +139,96 @@ final class SteamFFI implements SteamFFIInterface
         $detected = self::detectLibPath($projectRoot);
         if ($detected === null) {
             throw new \RuntimeException(
-                'Steam library not found. Set STEAMWORKS_LIB_PATH or run bin/sync-sdk.',
+                'Steam library not found. Options: drop steam_api64.dll in your project root, '.
+                'set STEAMWORKS_LIB_PATH env var, or run bin/sync-sdk.',
             );
         }
 
         return $detected;
     }
 
-    /** Return the platform-appropriate library path under generated/bin/, or null if absent. */
+    /** Return the platform-appropriate library path, or null if not found.
+     *
+     * Search order:
+     *   1. generated/bin/  — populated by bin/sync-sdk (library-local, dev/CI)
+     *   2. Consumer project root — user drops the DLL next to their composer.json
+     *   3. Consumer project root sdk/ subtree — common SDK directory structure
+     */
     private static function detectLibPath(string $projectRoot): ?string
     {
-        $binDir = $projectRoot.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'bin';
-        $map = [
-            'linux' => $binDir.DIRECTORY_SEPARATOR.'libsteam_api.so',
-            'windows' => $binDir.DIRECTORY_SEPARATOR.'steam_api64.dll',
-            'darwin' => $binDir.DIRECTORY_SEPARATOR.'libsteam_api.dylib',
-        ];
         $os = strtolower(PHP_OS_FAMILY);
-        $candidate = $map[$os] ?? null;
 
-        return ($candidate !== null && file_exists($candidate)) ? $candidate : null;
+        $candidates = match ($os) {
+            'windows' => ['steam_api64.dll'],
+            'linux'   => ['libsteam_api.so'],
+            'darwin'  => ['libsteam_api.dylib'],
+            default   => [],
+        };
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        $lib = $candidates[0];
+
+        // 1. generated/bin/ (populated by bin/sync-sdk)
+        $fromGenerated = $projectRoot.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'bin'.DIRECTORY_SEPARATOR.$lib;
+        if (file_exists($fromGenerated)) {
+            return $fromGenerated;
+        }
+
+        // 2 & 3. Consumer project root (5 levels up when installed via Composer:
+        //        vendor/datanana-com/beamworks-php/src/Ffi → project root)
+        $consumerRoot = self::findConsumerRoot($projectRoot);
+        if ($consumerRoot !== null) {
+            // 2. DLL directly in consumer project root
+            $fromRoot = $consumerRoot.DIRECTORY_SEPARATOR.$lib;
+            if (file_exists($fromRoot)) {
+                return $fromRoot;
+            }
+
+            // 3. Inside sdk/ subtree (redistributable_bin layout)
+            $sdkSubPaths = match ($os) {
+                'windows' => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.'win64'.DIRECTORY_SEPARATOR.$lib],
+                'linux'   => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.'linux64'.DIRECTORY_SEPARATOR.$lib],
+                'darwin'  => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.$lib],
+                default   => [],
+            };
+            foreach ($sdkSubPaths as $sub) {
+                $path = $consumerRoot.DIRECTORY_SEPARATOR.$sub;
+                if (file_exists($path)) {
+                    return $path;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Walk up from the library root to find the consumer project root
+     * (the directory that contains the vendor/ folder).
+     * Returns null if not installed via Composer or the structure is unexpected.
+     */
+    private static function findConsumerRoot(string $libraryRoot): ?string
+    {
+        // Standard Composer layout: vendor/datanana-com/beamworks-php
+        $candidate = dirname($libraryRoot, 2); // vendor/
+        $parent    = dirname($candidate);       // project root
+
+        if (is_dir($candidate) && basename($candidate) === 'vendor' && is_dir($parent)) {
+            return $parent;
+        }
+
+        // Non-standard vendor-dir: walk up looking for a vendor/ sibling
+        $dir = $libraryRoot;
+        for ($i = 0; $i < 5; $i++) {
+            $dir = dirname($dir);
+            if (is_dir($dir.DIRECTORY_SEPARATOR.'vendor')) {
+                return $dir;
+            }
+        }
+
+        return null;
     }
 }
