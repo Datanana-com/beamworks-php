@@ -45,7 +45,7 @@ describe('SteamFFI::load()', function (): void {
         // We cannot actually run on 32-bit PHP, so we verify the guard text
         // exists in the source rather than executing it.
         $source = file_get_contents(
-            dirname(__DIR__, 3) . '/src/Ffi/SteamFFI.php'
+            dirname(__DIR__, 3).'/src/Ffi/SteamFFI.php',
         );
         expect($source)
             ->toContain('PHP_INT_SIZE !== 8')
@@ -54,14 +54,14 @@ describe('SteamFFI::load()', function (): void {
 
     it('throws RuntimeException when cdef header is missing', function (): void {
         expect(fn () => SteamFFI::load('/nonexistent/steam_api.cdef.h', '/fake/lib.so'))
-            ->toThrow(\RuntimeException::class, 'not found');
+            ->toThrow(RuntimeException::class, 'not found');
     });
 
     it('cdef error message names the missing path and suggests bin/codegen', function (): void {
         $caught = null;
         try {
             SteamFFI::load('/nonexistent/steam_api.cdef.h', '/fake/lib.so');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $caught = $e;
         }
 
@@ -76,7 +76,7 @@ describe('SteamFFI::load()', function (): void {
         $this->tempFiles[] = $cdef;
 
         expect(fn () => SteamFFI::load($cdef, '/nonexistent/libsteam_api.so'))
-            ->toThrow(\RuntimeException::class, 'not found');
+            ->toThrow(RuntimeException::class, 'not found');
     });
 
     it('lib error message names the missing path and suggests bin/sync-sdk', function (): void {
@@ -86,7 +86,7 @@ describe('SteamFFI::load()', function (): void {
         $caught = null;
         try {
             SteamFFI::load($cdef, '/nonexistent/libsteam_api.so');
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $caught = $e;
         }
 
@@ -114,7 +114,7 @@ describe('SteamFFI::load()', function (): void {
                 // have the real SDK under generated/bin/ this will instead
                 // fail at FFI::cdef — accept either RuntimeException.
                 SteamFFI::load($cdef, null);
-            } catch (\RuntimeException $e) {
+            } catch (RuntimeException $e) {
                 $exception = $e;
             }
             expect($exception)->not->toBeNull();
@@ -132,7 +132,7 @@ describe('SteamFFI::load()', function (): void {
 describe('SteamFFI::reset()', function (): void {
 
     it('sets the singleton instance to null', function (): void {
-        $ref = new \ReflectionClass(SteamFFI::class);
+        $ref = new ReflectionClass(SteamFFI::class);
         $prop = $ref->getProperty('instance');
 
         SteamFFI::reset();
@@ -149,12 +149,12 @@ describe('SteamFFI::reset()', function (): void {
         // Both calls must throw (cdef missing) — confirming the second load()
         // is not short-circuited by a cached null from the first.
         expect(fn () => SteamFFI::load('/nonexistent/a.h', '/fake/lib.so'))
-            ->toThrow(\RuntimeException::class);
+            ->toThrow(RuntimeException::class);
 
         SteamFFI::reset();
 
         expect(fn () => SteamFFI::load('/nonexistent/b.h', '/fake/lib.so'))
-            ->toThrow(\RuntimeException::class);
+            ->toThrow(RuntimeException::class);
     });
 
 });

@@ -8,7 +8,7 @@ use Psr\EventDispatcher\StoppableEventInterface;
 
 describe('SteamEventDispatcher', function () {
     it('dispatches an event to a registered listener', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $received = null;
 
         $dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent $e) use (&$received): void {
@@ -22,12 +22,18 @@ describe('SteamEventDispatcher', function () {
     });
 
     it('dispatches to multiple listeners in registration order', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $order = [];
 
-        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void { $order[] = 1; });
-        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void { $order[] = 2; });
-        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void { $order[] = 3; });
+        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void {
+            $order[] = 1;
+        });
+        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void {
+            $order[] = 2;
+        });
+        $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$order): void {
+            $order[] = 3;
+        });
 
         $dispatcher->dispatch(new SteamCallbackEvent(1, 'X'));
 
@@ -35,7 +41,7 @@ describe('SteamEventDispatcher', function () {
     });
 
     it('returns the event object from dispatch()', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $event = new SteamCallbackEvent(42, 'Foo');
 
         $returned = $dispatcher->dispatch($event);
@@ -44,28 +50,35 @@ describe('SteamEventDispatcher', function () {
     });
 
     it('does not call listeners for different event classes', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $called = false;
 
         $dispatcher->addListener(SteamCallbackEvent::class, function () use (&$called): void {
             $called = true;
         });
 
-        $dispatcher->dispatch(new stdClass()); // different class
+        $dispatcher->dispatch(new stdClass); // different class
 
         expect($called)->toBeFalse();
     });
 
     it('stops propagation when StoppableEventInterface::isPropagationStopped() returns true', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $order = [];
 
-        $stoppable = new class implements StoppableEventInterface {
+        $stoppable = new class implements StoppableEventInterface
+        {
             private bool $stopped = false;
 
-            public function stop(): void { $this->stopped = true; }
+            public function stop(): void
+            {
+                $this->stopped = true;
+            }
 
-            public function isPropagationStopped(): bool { return $this->stopped; }
+            public function isPropagationStopped(): bool
+            {
+                return $this->stopped;
+            }
         };
 
         $dispatcher->addListener($stoppable::class, function ($e) use (&$order): void {
@@ -82,7 +95,7 @@ describe('SteamEventDispatcher', function () {
     });
 
     it('getListenersForEvent() returns registered listeners for the event class', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
         $l1 = fn () => null;
         $l2 = fn () => null;
 
@@ -95,7 +108,7 @@ describe('SteamEventDispatcher', function () {
     });
 
     it('getListenersForEvent() returns empty iterable when no listeners registered', function () {
-        $dispatcher = new SteamEventDispatcher();
+        $dispatcher = new SteamEventDispatcher;
 
         $listeners = iterator_to_array($dispatcher->getListenersForEvent(new SteamCallbackEvent(1, 'X')));
 

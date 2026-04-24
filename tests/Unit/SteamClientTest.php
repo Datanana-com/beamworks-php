@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use DatananaCom\BeamworksPhp\SteamClient;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
+use DatananaCom\BeamworksPhp\SteamClient;
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -13,12 +13,13 @@ use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 /**
  * Build an anonymous SteamFFIInterface mock.
  *
- * @param array<string, mixed> $returnMap  fn name => return value
- * @param array<string, int>   $callCounts mutable reference for call counting
+ * @param  array<string, mixed>  $returnMap  fn name => return value
+ * @param  array<string, int>  $callCounts  mutable reference for call counting
  */
 function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterface
 {
-    return new class ($returnMap, $callCounts) implements SteamFFIInterface {
+    return new class($returnMap, $callCounts) implements SteamFFIInterface
+    {
         /** @param array<string, mixed> $returnMap */
         public function __construct(
             private readonly array $returnMap,
@@ -34,12 +35,12 @@ function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterf
 
         public function ffi(): object
         {
-            return new stdClass();
+            return new stdClass;
         }
 
         public function newCdata(string $type): mixed
         {
-            return new stdClass();
+            return new stdClass;
         }
 
         public function addr(mixed $cdata): mixed
@@ -56,7 +57,7 @@ function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterf
 
 function makeClient(array $returnMap = [], array &$callCounts = []): SteamClient
 {
-    return new SteamClient(makeFfi($returnMap, $callCounts), new SteamEventDispatcher());
+    return new SteamClient(makeFfi($returnMap, $callCounts), new SteamEventDispatcher);
 }
 
 // ---------------------------------------------------------------------------
@@ -84,25 +85,38 @@ describe('SteamClient::init()', function () {
     });
 
     it('throws RuntimeException when SteamAPI_InitFlat returns non-zero', function () {
-        $ffi = new class implements SteamFFIInterface {
+        $ffi = new class implements SteamFFIInterface
+        {
             public function call(string $fn, mixed ...$args): mixed
             {
                 return $fn === 'SteamAPI_InitFlat' ? 1 : 0;
             }
 
-            public function ffi(): object { return new stdClass(); }
+            public function ffi(): object
+            {
+                return new stdClass;
+            }
 
-            public function newCdata(string $type): mixed { return new stdClass(); }
+            public function newCdata(string $type): mixed
+            {
+                return new stdClass;
+            }
 
-            public function addr(mixed $cdata): mixed { return $cdata; }
+            public function addr(mixed $cdata): mixed
+            {
+                return $cdata;
+            }
 
-            public function toString(mixed $cdata): string { return 'Steam not running'; }
+            public function toString(mixed $cdata): string
+            {
+                return 'Steam not running';
+            }
         };
 
-        $client = new SteamClient($ffi, new SteamEventDispatcher());
+        $client = new SteamClient($ffi, new SteamEventDispatcher);
 
         expect(fn () => $client->init(480))
-            ->toThrow(\RuntimeException::class, 'SteamAPI_InitFlat failed');
+            ->toThrow(RuntimeException::class, 'SteamAPI_InitFlat failed');
     });
 });
 
@@ -185,5 +199,3 @@ describe('SteamClient pump (Fiber)', function () {
         expect($calls['SteamAPI_GetHSteamPipe'] ?? 0)->toBe(2);
     });
 });
-
-

@@ -18,8 +18,8 @@ final class SteamFFI implements SteamFFIInterface
     /**
      * Load and return the singleton SteamFFI instance.
      *
-     * @param string|null $cdefPath Path to preprocessed cdef header. Defaults to generated/steam_api.cdef.h.
-     * @param string|null $libPath  Path to the Steam shared library. Auto-resolved if null.
+     * @param  string|null  $cdefPath  Path to preprocessed cdef header. Defaults to generated/steam_api.cdef.h.
+     * @param  string|null  $libPath  Path to the Steam shared library. Auto-resolved if null.
      *
      * @throws \RuntimeException on 32-bit PHP, missing cdef, missing library, or invalid cdef content
      */
@@ -36,20 +36,20 @@ final class SteamFFI implements SteamFFIInterface
         $projectRoot = dirname(__DIR__, 2);
 
         if ($cdefPath === null) {
-            $cdefPath = $projectRoot . DIRECTORY_SEPARATOR . 'generated' . DIRECTORY_SEPARATOR . 'steam_api.cdef.h';
+            $cdefPath = $projectRoot.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'steam_api.cdef.h';
         }
 
-        if (!file_exists($cdefPath)) {
+        if (! file_exists($cdefPath)) {
             throw new \RuntimeException("cdef header not found at: {$cdefPath}. Run bin/codegen first.");
         }
 
         $libPath = self::resolveLibPath($libPath, $projectRoot);
 
-        $preprocessor = new CdefPreprocessor();
+        $preprocessor = new CdefPreprocessor;
         $cdef = $preprocessor->process((string) file_get_contents($cdefPath));
         $violations = $preprocessor->validate($cdef);
         if ($violations !== []) {
-            throw new \RuntimeException('cdef contains C++ syntax: ' . implode(', ', $violations));
+            throw new \RuntimeException('cdef contains C++ syntax: '.implode(', ', $violations));
         }
 
         $ffi = \FFI::cdef($cdef, $libPath);
@@ -102,9 +102,9 @@ final class SteamFFI implements SteamFFIInterface
     private static function resolveLibPath(?string $libPath, string $projectRoot): string
     {
         if ($libPath !== null) {
-            if (!file_exists($libPath)) {
+            if (! file_exists($libPath)) {
                 throw new \RuntimeException(
-                    "Steam library not found at: {$libPath}. Check the path or run bin/sync-sdk."
+                    "Steam library not found at: {$libPath}. Check the path or run bin/sync-sdk.",
                 );
             }
 
@@ -119,7 +119,7 @@ final class SteamFFI implements SteamFFIInterface
         $detected = self::detectLibPath($projectRoot);
         if ($detected === null) {
             throw new \RuntimeException(
-                'Steam library not found. Set STEAMWORKS_LIB_PATH or run bin/sync-sdk.'
+                'Steam library not found. Set STEAMWORKS_LIB_PATH or run bin/sync-sdk.',
             );
         }
 
@@ -129,11 +129,11 @@ final class SteamFFI implements SteamFFIInterface
     /** Return the platform-appropriate library path under generated/bin/, or null if absent. */
     private static function detectLibPath(string $projectRoot): ?string
     {
-        $binDir = $projectRoot . DIRECTORY_SEPARATOR . 'generated' . DIRECTORY_SEPARATOR . 'bin';
+        $binDir = $projectRoot.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'bin';
         $map = [
-            'linux'   => $binDir . DIRECTORY_SEPARATOR . 'libsteam_api.so',
-            'windows' => $binDir . DIRECTORY_SEPARATOR . 'steam_api64.dll',
-            'darwin'  => $binDir . DIRECTORY_SEPARATOR . 'libsteam_api.dylib',
+            'linux' => $binDir.DIRECTORY_SEPARATOR.'libsteam_api.so',
+            'windows' => $binDir.DIRECTORY_SEPARATOR.'steam_api64.dll',
+            'darwin' => $binDir.DIRECTORY_SEPARATOR.'libsteam_api.dylib',
         ];
         $os = strtolower(PHP_OS_FAMILY);
         $candidate = $map[$os] ?? null;

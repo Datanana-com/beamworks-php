@@ -26,7 +26,7 @@ describe('CallResultHandle', function () {
         $handle = new CallResultHandle(99, 202);
         $handle->resolve('my data');
 
-        $fiber = new \Fiber(function () use ($handle): mixed {
+        $fiber = new Fiber(function () use ($handle): mixed {
             return $handle->await();
         });
 
@@ -41,12 +41,12 @@ describe('CallResultHandle', function () {
         $handle = new CallResultHandle(99, 202);
         $handle->reject('API call failed');
 
-        $fiber = new \Fiber(function () use ($handle): void {
+        $fiber = new Fiber(function () use ($handle): void {
             $handle->await();
         });
 
         expect(fn () => $fiber->start())
-            ->toThrow(\RuntimeException::class, 'CallResult failed: API call failed');
+            ->toThrow(RuntimeException::class, 'CallResult failed: API call failed');
     });
 
     it('exposes callId and expectedCallbackId as readonly properties', function () {
@@ -58,7 +58,7 @@ describe('CallResultHandle', function () {
     it('await() suspends until resolved when handle is not yet ready', function () {
         $handle = new CallResultHandle(1, 1);
 
-        $fiber = new \Fiber(function () use ($handle): mixed {
+        $fiber = new Fiber(function () use ($handle): mixed {
             return $handle->await();
         });
 

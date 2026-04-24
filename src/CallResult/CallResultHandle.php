@@ -45,7 +45,7 @@ final class CallResultHandle
      */
     public function await(): mixed
     {
-        while (!$this->ready) {
+        while (! $this->ready) {
             \Fiber::suspend();
         }
         if ($this->error !== null) {

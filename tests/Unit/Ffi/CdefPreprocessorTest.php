@@ -5,7 +5,7 @@ declare(strict_types=1);
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 
 beforeEach(function () {
-    $this->preprocessor = new CdefPreprocessor();
+    $this->preprocessor = new CdefPreprocessor;
 });
 
 describe('CdefPreprocessor::process()', function () {
@@ -54,14 +54,14 @@ describe('CdefPreprocessor::process()', function () {
     });
 
     it('strips S_API macro tokens', function () {
-        $input = "S_API void SteamAPI_Shutdown(void);";
+        $input = 'S_API void SteamAPI_Shutdown(void);';
         $result = $this->preprocessor->process($input);
         expect($result)->not->toContain('S_API');
         expect($result)->toContain('SteamAPI_Shutdown');
     });
 
     it('strips S_CALLTYPE macro tokens', function () {
-        $input = "void S_CALLTYPE SteamAPI_Shutdown(void);";
+        $input = 'void S_CALLTYPE SteamAPI_Shutdown(void);';
         $result = $this->preprocessor->process($input);
         expect($result)->not->toContain('S_CALLTYPE');
         expect($result)->toContain('SteamAPI_Shutdown');
@@ -90,17 +90,17 @@ describe('CdefPreprocessor::validate()', function () {
     });
 
     it('detects class keyword', function () {
-        $violations = $this->preprocessor->validate("class Foo {};");
+        $violations = $this->preprocessor->validate('class Foo {};');
         expect($violations)->toContain('C++ class keyword');
     });
 
     it('detects namespace keyword', function () {
-        $violations = $this->preprocessor->validate("namespace Steam {}");
+        $violations = $this->preprocessor->validate('namespace Steam {}');
         expect($violations)->toContain('C++ namespace keyword');
     });
 
     it('detects #include directive', function () {
-        $violations = $this->preprocessor->validate("#include <foo.h>");
+        $violations = $this->preprocessor->validate('#include <foo.h>');
         expect($violations)->toContain('#include directive');
     });
 
