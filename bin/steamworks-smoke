@@ -1,0 +1,95 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Smoke test: validates the full FFI stack against a real Steam client.
+ *
+ * Usage:
+ *   php bin/steamworks-smoke <appId>
+ *   php bin/steamworks-smoke 480    # Spacewar (free test app)
+ *
+ * Requirements:
+ *   - Steam client must be running and logged in
+ *   - The given appId must be installed (480 = Spacewar, always available)
+ *   - Run bin/sync-sdk + bin/codegen first
+ */
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\User;
+use DatananaCom\BeamworksPhp\Api\UserStats;
+use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
+use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\SteamClient;
+
+$appId = isset($argv[1]) ? (int) $argv[1] : 480;
+
+function ok(string $msg): void  { echo "\033[32m✔\033[0m {$msg}\n"; }
+function fail(string $msg): void { echo "\033[31m✘\033[0m {$msg}\n"; exit(1); }
+function info(string $msg): void { echo "  {$msg}\n"; }
+
+echo "\n\033[1mbeamworks-php smoke test\033[0m (appId={$appId})\n";
+echo str_repeat('─', 45) . "\n";
+
+// ── 1. Init ──────────────────────────────────────────────────────────────────
+
+$dispatcher = new SteamEventDispatcher;
+$dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent $e): void {
+    info("  callback id={$e->callbackId} struct={$e->structName}");
+});
+
+try {
+    $client = SteamClient::create(dispatcher: $dispatcher);
+    $client->init($appId);
+    ok('SteamAPI_InitFlat');
+} catch (\Throwable $e) {
+    fail('Init failed: ' . $e->getMessage());
+}
+
+// ── 2. User ───────────────────────────────────────────────────────────────────
+
+$ffi  = \DatananaCom\BeamworksPhp\Ffi\SteamFFI::load();
+$user = new User($ffi);
+
+$steamId = $user->getSteamId();
+ok("getSteamId() → {$steamId->value}");
+
+$loggedOn = $user->isLoggedOn();
+$loggedOn ? ok('isLoggedOn() → true') : fail('isLoggedOn() returned false');
+
+// ── 3. Friends ────────────────────────────────────────────────────────────────
+
+$friends    = new Friends($ffi);
+$personaName = $friends->getPersonaName();
+ok("getPersonaName() → \"{$personaName}\"");
+
+$friendCount = $friends->getFriendCount();
+ok("getFriendCount() → {$friendCount}");
+
+// ── 4. Tick + callbacks ───────────────────────────────────────────────────────
+
+$client->start();
+info('Pump started — ticking 5 frames...');
+for ($i = 0; $i < 5; $i++) {
+    $client->tick();
+    usleep(16_000); // ~16 ms
+}
+ok('tick() × 5 completed without crash');
+
+// ── 5. Shutdown ───────────────────────────────────────────────────────────────
+
+$client->shutdown();
+ok('shutdown()');
+
+// Clean up steam_appid.txt written by init()
+$appIdFile = getcwd() . DIRECTORY_SEPARATOR . 'steam_appid.txt';
+if (file_exists($appIdFile)) {
+    unlink($appIdFile);
+}
+
+echo str_repeat('─', 45) . "\n";
+echo "\033[32mAll smoke checks passed.\033[0m\n\n";
