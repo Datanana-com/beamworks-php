@@ -64,6 +64,20 @@ final class SteamFFI implements SteamFFIInterface
         self::$instance = null;
     }
 
+    /**
+     * Wrap an existing \FFI instance (for contract / unit testing only).
+     * Bypasses all file loading and lib resolution.
+     *
+     * @internal
+     */
+    public static function wrap(\FFI $ffi): self
+    {
+        $instance = new self($ffi);
+        self::$instance = $instance;
+
+        return $instance;
+    }
+
     /** Call a flat Steam function by name. */
     public function call(string $fn, mixed ...$args): mixed
     {
@@ -91,6 +105,12 @@ final class SteamFFI implements SteamFFIInterface
     /** Convert a C string buffer to a PHP string (wraps \FFI::string()). */
     public function toString(mixed $cdata): string
     {
+        // PHP FFI may auto-convert const char* returns to PHP strings;
+        // handle both CData pointers and already-converted strings.
+        if (is_string($cdata)) {
+            return $cdata;
+        }
+
         return \FFI::string($cdata);
     }
 

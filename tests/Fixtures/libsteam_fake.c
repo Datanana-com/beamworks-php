@@ -175,3 +175,37 @@ uint64_t SteamAPI_ISteamUserStats_RequestUserStats(void *self, uint64_t steamIDU
     (void)steamIDUser;
     return 1ULL;
 }
+
+/* ----------------------------------------------------------- Accessor stubs (all interfaces) */
+
+void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }
+void *SteamAPI_SteamGameServerUtils_v010(void)                    { return &_fake_self; }
+void *SteamAPI_SteamMatchmaking_v009(void)                        { return &_fake_self; }
+void *SteamAPI_SteamMatchmakingServers_v002(void)                 { return &_fake_self; }
+void *SteamAPI_SteamParties_v002(void)                            { return &_fake_self; }
+void *SteamAPI_SteamRemoteStorage_v016(void)                      { return &_fake_self; }
+void *SteamAPI_SteamApps_v009(void)                               { return &_fake_self; }
+void *SteamAPI_SteamNetworking_v006(void)                         { return &_fake_self; }
+void *SteamAPI_SteamGameServerNetworking_v006(void)               { return &_fake_self; }
+void *SteamAPI_SteamScreenshots_v003(void)                        { return &_fake_self; }
+void *SteamAPI_SteamMusic_v001(void)                              { return &_fake_self; }
+void *SteamAPI_SteamHTTP_v003(void)                               { return &_fake_self; }
+void *SteamAPI_SteamGameServerHTTP_v003(void)                     { return &_fake_self; }
+void *SteamAPI_SteamInput_v006(void)                              { return &_fake_self; }
+void *SteamAPI_SteamController_v008(void)                         { return &_fake_self; }
+void *SteamAPI_SteamUGC_v021(void)                                { return &_fake_self; }
+void *SteamAPI_SteamGameServerUGC_v021(void)                      { return &_fake_self; }
+void *SteamAPI_SteamHTMLSurface_v005(void)                        { return &_fake_self; }
+void *SteamAPI_SteamInventory_v003(void)                          { return &_fake_self; }
+void *SteamAPI_SteamGameServerInventory_v003(void)                { return &_fake_self; }
+void *SteamAPI_SteamTimeline_v004(void)                           { return &_fake_self; }
+void *SteamAPI_SteamVideo_v007(void)                              { return &_fake_self; }
+void *SteamAPI_SteamParentalSettings_v001(void)                   { return &_fake_self; }
+void *SteamAPI_SteamRemotePlay_v004(void)                         { return &_fake_self; }
+void *SteamAPI_SteamNetworkingMessages_SteamAPI_v002(void)        { return &_fake_self; }
+void *SteamAPI_SteamGameServerNetworkingMessages_SteamAPI_v002(void) { return &_fake_self; }
+void *SteamAPI_SteamNetworkingSockets_SteamAPI_v012(void)         { return &_fake_self; }
+void *SteamAPI_SteamGameServerNetworkingSockets_SteamAPI_v012(void) { return &_fake_self; }
+void *SteamAPI_SteamNetworkingUtils_SteamAPI_v004(void)           { return &_fake_self; }
+void *SteamAPI_SteamGameServer_v015(void)                         { return &_fake_self; }
+void *SteamAPI_SteamGameServerStats_v001(void)                    { return &_fake_self; }

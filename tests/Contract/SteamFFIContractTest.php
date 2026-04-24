@@ -18,15 +18,56 @@ use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 
+/**
+ * Minimal cdef string containing only the functions the fake shim exports.
+ * Used to create the \FFI instance for round-trip tests — avoids Windows'
+ * eager symbol resolution which would require exporting all 900+ methods.
+ */
+function contractCdef(): string
+{
+    return <<<'CDEF'
+typedef unsigned int HSteamPipe;
+typedef unsigned int HSteamUser;
+typedef unsigned long long SteamAPICall_t;
+typedef struct { int m_iCallback; uint8_t *m_pubParam; int m_cubParam; } CallbackMsg_t;
+
+int SteamAPI_InitFlat(char *pOutErrMsg);
+void SteamAPI_Shutdown(void);
+uint8_t SteamAPI_RestartAppIfNecessary(unsigned int unOwnAppID);
+unsigned int SteamAPI_GetHSteamPipe(void);
+void SteamAPI_ManualDispatch_Init(void);
+void SteamAPI_ManualDispatch_RunFrame(unsigned int hSteamPipe);
+uint8_t SteamAPI_ManualDispatch_GetNextCallback(unsigned int hSteamPipe, void *pCallbackMsg);
+void SteamAPI_ManualDispatch_FreeLastCallback(unsigned int hSteamPipe);
+uint8_t SteamAPI_ManualDispatch_GetAPICallResult(unsigned int hSteamPipe, unsigned long long hSteamAPICall, void *pCallback, int cubCallback, int iCallbackExpected, uint8_t *pbFailed);
+
+void *SteamAPI_SteamUser_v023(void);
+unsigned int SteamAPI_ISteamUser_GetHSteamUser(void *self);
+uint8_t SteamAPI_ISteamUser_BLoggedOn(void *self);
+uint64_t SteamAPI_ISteamUser_GetSteamID(void *self);
+uint32_t SteamAPI_ISteamUser_GetAuthTicketForWebApi(void *self, const char *pchIdentity);
+
+void *SteamAPI_SteamFriends_v018(void);
+const char *SteamAPI_ISteamFriends_GetPersonaName(void *self);
+const char *SteamAPI_ISteamFriends_GetFriendPersonaName(void *self, uint64_t steamIDFriend);
+int SteamAPI_ISteamFriends_GetFriendCount(void *self, int iFriendFlags);
+uint64_t SteamAPI_ISteamFriends_GetFriendByIndex(void *self, int iFriend, int iFriendFlags);
+
+void *SteamAPI_SteamUserStats_v013(void);
+uint8_t SteamAPI_ISteamUserStats_GetStatInt32(void *self, const char *pchName, int32_t *pData);
+uint8_t SteamAPI_ISteamUserStats_GetStatFloat(void *self, const char *pchName, float *pData);
+uint8_t SteamAPI_ISteamUserStats_SetAchievement(void *self, const char *pchName);
+uint8_t SteamAPI_ISteamUserStats_ClearAchievement(void *self, const char *pchName);
+uint8_t SteamAPI_ISteamUserStats_GetAchievement(void *self, const char *pchName, uint8_t *pbAchieved);
+uint8_t SteamAPI_ISteamUserStats_StoreStats(void *self);
+uint64_t SteamAPI_ISteamUserStats_RequestUserStats(void *self, uint64_t steamIDUser);
+CDEF;
+}
+
 beforeEach(function (): void {
     SteamFFI::reset();
 
-    $cdefPath = dirname(__DIR__, 2).'/generated/steam_api.cdef.h';
-    if (! file_exists($cdefPath)) {
-        test()->markTestSkipped('generated/steam_api.cdef.h not found — run bin/codegen first');
-    }
-
-    $fixturesDir = dirname(__DIR__).'/Fixtures';
+    $fixturesDir = dirname(__DIR__).'/fixtures';
     $candidates = [
         $fixturesDir.'/libsteam_api_fake.so',
         $fixturesDir.'/libsteam_api_fake.dylib',
@@ -45,7 +86,8 @@ beforeEach(function (): void {
         test()->markTestSkipped('Fake shim not compiled — run: make -C tests/fixtures');
     }
 
-    $this->ffi = SteamFFI::load($cdefPath, $libPath);
+    $ffi = \FFI::cdef(contractCdef(), $libPath);
+    $this->ffi = SteamFFI::wrap($ffi);
 });
 
 afterEach(function (): void {
@@ -53,10 +95,22 @@ afterEach(function (): void {
 });
 
 describe('cdef loading', function (): void {
-    it('loads the cdef without FFI errors', function (): void {
+    it('full generated cdef passes preprocessor validation', function (): void {
+        $cdefPath = dirname(__DIR__, 2).'/generated/steam_api.cdef.h';
+        if (! file_exists($cdefPath)) {
+            test()->markTestSkipped('generated/steam_api.cdef.h not found — run bin/codegen first');
+        }
+        $preprocessor = new \DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
+        $cdef = $preprocessor->process((string) file_get_contents($cdefPath));
+        $violations = $preprocessor->validate($cdef);
+        expect($violations)->toBeEmpty('cdef contains C++ syntax: '.implode(', ', $violations));
+    });
+
+    it('wraps the fake shim FFI without errors', function (): void {
         expect($this->ffi)->toBeInstanceOf(SteamFFI::class);
     });
 });
+
 
 describe('User', function (): void {
     it('getSteamId() returns expected fake SteamID', function (): void {

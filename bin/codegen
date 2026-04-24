@@ -49,6 +49,22 @@ if (!is_dir($outDir)) {
 // ===========================================================================
 
 /**
+ * Returns true if a struct has any field whose type contains C++ syntax (e.g. ::).
+ * Such structs cannot be represented in a C cdef and must be skipped.
+ *
+ * @param array{fields: list<array{fieldname: string, fieldtype: string}>} $struct
+ */
+function hasCppFields(array $struct): bool
+{
+    foreach ($struct['fields'] as $field) {
+        if (str_contains($field['fieldtype'], '::')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Format a C field declaration, handling array types like "uint8 [16]".
  * e.g.: fieldtype="uint8 [16]", fieldname="m_rgb" → "uint8 m_rgb[16]"
  *       fieldtype="int", fieldname="m_n"          → "int m_n"
@@ -56,6 +72,12 @@ if (!is_dir($outDir)) {
 function formatCField(string $fieldtype, string $fieldname): string
 {
     $resolved = TypeMap::resolve($fieldtype);
+
+    // Function pointer field: "void (*)(params)" → "void (*fieldname)(params)"
+    if (preg_match('/^(.*?)\s*\(\*\)\s*(\(.*\))$/', $resolved, $m)) {
+        return trim($m[1]) . ' (*' . $fieldname . ')' . $m[2];
+    }
+
     if (preg_match('/^(.*?)\s*\[(\d+)\]$/', $resolved, $m)) {
         return trim($m[1]) . ' ' . $fieldname . '[' . $m[2] . ']';
     }
@@ -171,6 +193,7 @@ typedef unsigned int HSteamPipe;
 typedef unsigned int HSteamUser;
 typedef unsigned long long SteamAPICall_t;
 typedef struct { int m_iCallback; uint8_t *m_pubParam; int m_cubParam; } CallbackMsg_t;
+typedef void (*SteamAPIWarningMessageHook_t)(int, const char *);
 
 ESteamAPIInitResult SteamAPI_InitFlat(SteamErrMsg *pOutErrMsg);
 void SteamAPI_Shutdown(void);
@@ -186,7 +209,91 @@ C;
 
 // --- Typedefs from JSON ---
 // Track hardcoded names to skip duplicates
-$hardcodedTypedefs = ['ESteamAPIInitResult', 'SteamErrMsg', 'HSteamPipe', 'HSteamUser', 'SteamAPICall_t', 'CallbackMsg_t'];
+$hardcodedTypedefs = ['ESteamAPIInitResult', 'SteamErrMsg', 'HSteamPipe', 'HSteamUser', 'SteamAPICall_t', 'CallbackMsg_t', 'SteamAPIWarningMessageHook_t'];
+
+// Collect names of structs excluded from cdef (C++ fields) for typedef substitution
+$excludedStructNames = [];
+foreach (array_merge($api['structs'], $api['callback_structs']) as $struct) {
+    if (Overrides::isStructExcluded($struct['struct']) || hasCppFields($struct)) {
+        $excludedStructNames[] = $struct['struct'];
+    }
+}
+
+// Forward-declare all structs so function pointer typedefs can reference them
+$cdef .= "/* struct forward declarations */\n";
+$knownStructNames = [];
+foreach (array_merge($api['structs'], $api['callback_structs']) as $struct) {
+    if (Overrides::isStructExcluded($struct['struct']) || hasCppFields($struct)) {
+        continue;
+    }
+    $knownStructNames[] = $struct['struct'];
+    $cdef .= "typedef struct {$struct['struct']} {$struct['struct']};\n";
+}
+
+// Scan all interface method param/return types for pointer-to-struct types
+// not defined in the JSON — forward-declare them as opaque structs.
+$knownTypes = array_merge(
+    $hardcodedTypedefs,
+    $knownStructNames,
+    array_column($api['enums'], 'enumname'),
+    array_column($api['typedefs'], 'typedef'),
+);
+$extraForwardDecls = [];
+$cPrimitives = [
+    'void', 'char', 'int', 'float', 'double', 'long', 'short', 'unsigned',
+    'int8_t', 'int16_t', 'int32_t', 'int64_t',
+    'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t',
+    'bool', 'size_t', 'ptrdiff_t', 'intptr_t', 'uintptr_t',
+];
+foreach ($api['interfaces'] as $iface) {
+    foreach ($iface['methods'] as $method) {
+        $typesToCheck = [$method['returntype']];
+        foreach ($method['params'] as $p) {
+            $typesToCheck[] = $p['paramtype'];
+        }
+        foreach ($typesToCheck as $rawType) {
+            // Strip const, *, spaces — get base type name
+            $base = trim(preg_replace('/[\*\[\]\d]/', '', str_replace('const', '', $rawType)) ?? $rawType);
+            $base = trim($base);
+            if ($base === '' || str_contains($base, '::') || str_contains($base, ' ') || is_numeric($base)) {
+                continue;
+            }
+            if (in_array($base, $cPrimitives, true)) {
+                continue;
+            }
+            // Known primitive / resolved types — skip
+            if (TypeMap::resolve($base) !== $base) {
+                continue;
+            }
+            if (!in_array($base, $knownTypes, true) && !isset($extraForwardDecls[$base])) {
+                $extraForwardDecls[$base] = true;
+            }
+        }
+    }
+}
+if ($extraForwardDecls !== []) {
+    $cdef .= "/* opaque forward declarations for types not in steam_api.json */\n";
+    foreach (array_keys($extraForwardDecls) as $typeName) {
+        $cdef .= "typedef struct {$typeName} {$typeName};\n";
+    }
+}
+$cdef .= "\n";
+
+// --- Enums from JSON (before typedefs — fn pointer typedefs may reference enum types) ---
+$hardcodedEnums = ['ESteamAPIInitResult'];
+$cdef .= "/* enums */\n";
+foreach ($api['enums'] as $enum) {
+    if (in_array($enum['enumname'], $hardcodedEnums, true)) {
+        continue;
+    }
+    $cdef .= "typedef enum {$enum['enumname']} {\n";
+    $count = count($enum['values']);
+    foreach ($enum['values'] as $i => $val) {
+        $comma = ($i < $count - 1) ? ',' : '';
+        $cdef .= "    {$val['name']} = {$val['value']}{$comma}\n";
+    }
+    $cdef .= "} {$enum['enumname']};\n\n";
+}
 
 $cdef .= "/* typedefs */\n";
 foreach ($api['typedefs'] as $td) {
@@ -202,6 +309,10 @@ foreach ($api['typedefs'] as $td) {
     if (preg_match('/^(.*?)\s*\(\*\)\s*(\(.*\))$/', $type, $m)) {
         $returnType = TypeMap::resolve(trim($m[1]));
         $params     = $m[2];
+        // Replace excluded struct pointers with void * so cdef stays valid
+        foreach ($excludedStructNames as $excluded) {
+            $params = preg_replace('/\b' . preg_quote($excluded, '/') . '\s*\*/', 'void *', $params) ?? $params;
+        }
         $cdef .= "typedef {$returnType} (*{$name}){$params};\n";
         continue;
     }
@@ -218,44 +329,32 @@ foreach ($api['typedefs'] as $td) {
 }
 $cdef .= "\n";
 
-// --- Enums from JSON ---
-$cdef .= "/* enums */\n";
-foreach ($api['enums'] as $enum) {
-    $cdef .= "typedef enum {$enum['enumname']} {\n";
-    $count = count($enum['values']);
-    foreach ($enum['values'] as $i => $val) {
-        $comma = ($i < $count - 1) ? ',' : '';
-        $cdef .= "    {$val['name']} = {$val['value']}{$comma}\n";
-    }
-    $cdef .= "} {$enum['enumname']};\n\n";
-}
-
 // --- Structs from JSON ---
 $cdef .= "/* structs */\n";
 foreach ($api['structs'] as $struct) {
-    if (Overrides::isStructExcluded($struct['struct'])) {
+    if (Overrides::isStructExcluded($struct['struct']) || hasCppFields($struct)) {
         continue;
     }
-    $cdef .= "typedef struct {$struct['struct']} {\n";
+    $cdef .= "struct {$struct['struct']} {\n";
     foreach ($struct['fields'] as $field) {
         $decl = formatCField($field['fieldtype'], $field['fieldname']);
         $cdef .= "    {$decl};\n";
     }
-    $cdef .= "} {$struct['struct']};\n\n";
+    $cdef .= "};\n\n";
 }
 
 // --- Callback structs from JSON ---
 $cdef .= "/* callback_structs */\n";
 foreach ($api['callback_structs'] as $struct) {
-    if (Overrides::isStructExcluded($struct['struct'])) {
+    if (Overrides::isStructExcluded($struct['struct']) || hasCppFields($struct)) {
         continue;
     }
-    $cdef .= "typedef struct {$struct['struct']} {\n";
+    $cdef .= "struct {$struct['struct']} {\n";
     foreach ($struct['fields'] as $field) {
         $decl = formatCField($field['fieldtype'], $field['fieldname']);
         $cdef .= "    {$decl};\n";
     }
-    $cdef .= "} {$struct['struct']};\n\n";
+    $cdef .= "};\n\n";
 }
 
 // --- Accessor function declarations ---
@@ -278,11 +377,19 @@ foreach ($api['interfaces'] as $iface) {
         }
 
         $returnType = TypeMap::resolve($method['returntype']);
+        // C++ scoped return type (e.g. ISteamFoo::EBar) → int32_t
+        if (str_contains($returnType, '::')) {
+            $returnType = 'int32_t';
+        }
 
         // Build param list: void* self first, then JSON params
         $params = ['void* self'];
         foreach ($method['params'] as $param) {
             $paramType = TypeMap::resolve($param['paramtype']);
+            // C++ scoped param type → int32_t
+            if (str_contains($paramType, '::')) {
+                $paramType = 'int32_t';
+            }
             $params[] = "{$paramType} {$param['paramname']}";
         }
 

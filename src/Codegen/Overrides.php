@@ -12,7 +12,10 @@ final class Overrides
      *
      * @var list<string>
      */
-    private const EXCLUDED_FUNCTIONS = [];
+    private const EXCLUDED_FUNCTIONS = [
+        // Requires Sony DualSense ScePadTriggerEffectParam type not in Steam SDK JSON
+        'SteamAPI_ISteamInput_SetDualSenseTriggerEffect',
+    ];
 
     /**
      * Struct names where JSON field layout disagrees with binary reality.

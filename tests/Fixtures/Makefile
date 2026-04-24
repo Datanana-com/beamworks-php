@@ -12,12 +12,12 @@ else ifeq ($(UNAME),Darwin)
   TARGET    = libsteam_api_fake.dylib
   CC_FLAGS  = -shared -dynamiclib -o $(TARGET)
 else
-  # Windows — requires MinGW gcc or MSVC cl
+  # Windows — requires MinGW gcc
   TARGET    = steam_api_fake.dll
-  CC_FLAGS  = -shared -o $(TARGET)
+  CC_FLAGS  = -shared -Wl,--export-all-symbols -o $(TARGET)
 endif
 
-CC ?= gcc
+CC = gcc
 
 .PHONY: all clean
 
