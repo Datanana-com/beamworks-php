@@ -2,7 +2,8 @@
 
 /vendor
 
-/generated
+/generated/bin
+/generated/steam_api.json
 
 /coverage-html
 /coverage-clover.xml

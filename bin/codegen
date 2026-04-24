@@ -12,10 +12,23 @@ use DatananaCom\BeamworksPhp\Codegen\Overrides;
 // ---------------------------------------------------------------------------
 // Locate steam_api.json
 // ---------------------------------------------------------------------------
-$jsonPaths = [
-    $root . '/generated/steam_api.json',
-    $root . '/sdk/public/steam/steam_api.json',
-];
+// Allow --sdk-path=/path/to/sdk to override the bundled JSON
+$sdkPath = null;
+foreach ($argv as $arg) {
+    if (str_starts_with($arg, '--sdk-path=')) {
+        $sdkPath = substr($arg, strlen('--sdk-path='));
+        break;
+    }
+}
+
+$jsonPaths = $sdkPath !== null
+    ? [$sdkPath . '/public/steam/steam_api.json']
+    : [
+        $root . '/resources/steam_api.json',
+        $root . '/generated/steam_api.json',
+        $root . '/sdk/public/steam/steam_api.json',
+    ];
+
 $jsonPath = null;
 foreach ($jsonPaths as $p) {
     if (file_exists($p)) {
@@ -24,7 +37,7 @@ foreach ($jsonPaths as $p) {
     }
 }
 if ($jsonPath === null) {
-    fwrite(STDERR, "Error: steam_api.json not found. Run bin/sync-sdk first.\n");
+    fwrite(STDERR, "Error: steam_api.json not found. Run bin/sync-sdk first, or provide --sdk-path.\n");
     exit(1);
 }
 
