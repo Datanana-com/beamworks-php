@@ -160,9 +160,9 @@ final class SteamFFI implements SteamFFIInterface
 
         $candidates = match ($os) {
             'windows' => ['steam_api64.dll'],
-            'linux'   => ['libsteam_api.so'],
-            'darwin'  => ['libsteam_api.dylib'],
-            default   => [],
+            'linux' => ['libsteam_api.so'],
+            'darwin' => ['libsteam_api.dylib'],
+            default => [],
         };
 
         if ($candidates === []) {
@@ -190,9 +190,9 @@ final class SteamFFI implements SteamFFIInterface
             // 3. Inside sdk/ subtree (redistributable_bin layout)
             $sdkSubPaths = match ($os) {
                 'windows' => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.'win64'.DIRECTORY_SEPARATOR.$lib],
-                'linux'   => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.'linux64'.DIRECTORY_SEPARATOR.$lib],
-                'darwin'  => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.$lib],
-                default   => [],
+                'linux' => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.'linux64'.DIRECTORY_SEPARATOR.$lib],
+                'darwin' => ['sdk'.DIRECTORY_SEPARATOR.'redistributable_bin'.DIRECTORY_SEPARATOR.$lib],
+                default => [],
             };
             foreach ($sdkSubPaths as $sub) {
                 $path = $consumerRoot.DIRECTORY_SEPARATOR.$sub;
@@ -214,7 +214,7 @@ final class SteamFFI implements SteamFFIInterface
     {
         // Standard Composer layout: vendor/datanana-com/beamworks-php
         $candidate = dirname($libraryRoot, 2); // vendor/
-        $parent    = dirname($candidate);       // project root
+        $parent = dirname($candidate);       // project root
 
         if (is_dir($candidate) && basename($candidate) === 'vendor' && is_dir($parent)) {
             return $parent;

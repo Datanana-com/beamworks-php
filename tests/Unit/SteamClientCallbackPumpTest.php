@@ -27,11 +27,11 @@ function makePumpFfi(object $queue): SteamFFIInterface
         public function call(string $fn, mixed ...$args): mixed
         {
             return match ($fn) {
-                'SteamAPI_GetHSteamPipe'                    => 1,
+                'SteamAPI_GetHSteamPipe' => 1,
                 'SteamAPI_ManualDispatch_RunFrame',
-                'SteamAPI_ManualDispatch_FreeLastCallback'  => 0,
-                'SteamAPI_ManualDispatch_GetNextCallback'   => $this->fillNextCallback($args),
-                default                                     => 0,
+                'SteamAPI_ManualDispatch_FreeLastCallback' => 0,
+                'SteamAPI_ManualDispatch_GetNextCallback' => $this->fillNextCallback($args),
+                default => 0,
             };
         }
 
@@ -86,7 +86,7 @@ function makePumpFfi(object $queue): SteamFFIInterface
  */
 function makePumpCollector(): array
 {
-    $queue     = (object) ['items' => []];
+    $queue = (object) ['items' => []];
     $collector = (object) ['events' => []];
 
     $dispatcher = new SteamEventDispatcher;
@@ -94,7 +94,7 @@ function makePumpCollector(): array
         SteamCallbackEvent::class,
         static function (SteamCallbackEvent $e) use ($collector): void {
             $collector->events[] = $e;
-        }
+        },
     );
 
     $client = new SteamClient(makePumpFfi($queue), $dispatcher);
@@ -226,9 +226,9 @@ describe('SteamClient callback pump — PSR-14 dispatch', function () {
     // ------------------------------------------------------------------
 
     it('RunFrame is called once per drain and FreeLastCallback once per delivered callback', function () {
-        $queue        = (object) ['items' => [101, 304]];
+        $queue = (object) ['items' => [101, 304]];
         $runFrameHits = 0;
-        $freeHits     = 0;
+        $freeHits = 0;
 
         $ffi = new class($queue, $runFrameHits, $freeHits) implements SteamFFIInterface
         {
@@ -241,11 +241,19 @@ describe('SteamClient callback pump — PSR-14 dispatch', function () {
             public function call(string $fn, mixed ...$args): mixed
             {
                 return match ($fn) {
-                    'SteamAPI_GetHSteamPipe'                   => 1,
-                    'SteamAPI_ManualDispatch_RunFrame'          => (function () { $this->runFrameHits++; return 0; })(),
-                    'SteamAPI_ManualDispatch_FreeLastCallback'  => (function () { $this->freeHits++; return 0; })(),
-                    'SteamAPI_ManualDispatch_GetNextCallback'   => $this->fillNext($args),
-                    default                                    => 0,
+                    'SteamAPI_GetHSteamPipe' => 1,
+                    'SteamAPI_ManualDispatch_RunFrame' => (function () {
+                        $this->runFrameHits++;
+
+                        return 0;
+                    })(),
+                    'SteamAPI_ManualDispatch_FreeLastCallback' => (function () {
+                        $this->freeHits++;
+
+                        return 0;
+                    })(),
+                    'SteamAPI_ManualDispatch_GetNextCallback' => $this->fillNext($args),
+                    default => 0,
                 };
             }
 

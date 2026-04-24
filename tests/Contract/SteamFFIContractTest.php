@@ -16,6 +16,7 @@ declare(strict_types=1);
 use DatananaCom\BeamworksPhp\Api\Friends;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
+use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 
 /**
@@ -86,7 +87,7 @@ beforeEach(function (): void {
         test()->markTestSkipped('Fake shim not compiled — run: make -C tests/fixtures');
     }
 
-    $ffi = \FFI::cdef(contractCdef(), $libPath);
+    $ffi = FFI::cdef(contractCdef(), $libPath);
     $this->ffi = SteamFFI::wrap($ffi);
 });
 
@@ -100,7 +101,7 @@ describe('cdef loading', function (): void {
         if (! file_exists($cdefPath)) {
             test()->markTestSkipped('generated/steam_api.cdef.h not found — run bin/codegen first');
         }
-        $preprocessor = new \DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
+        $preprocessor = new CdefPreprocessor;
         $cdef = $preprocessor->process((string) file_get_contents($cdefPath));
         $violations = $preprocessor->validate($cdef);
         expect($violations)->toBeEmpty('cdef contains C++ syntax: '.implode(', ', $violations));
@@ -110,7 +111,6 @@ describe('cdef loading', function (): void {
         expect($this->ffi)->toBeInstanceOf(SteamFFI::class);
     });
 });
-
 
 describe('User', function (): void {
     it('getSteamId() returns expected fake SteamID', function (): void {

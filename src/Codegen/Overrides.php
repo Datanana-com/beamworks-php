@@ -26,7 +26,6 @@ final class Overrides
 
     public static function isFunctionExcluded(string $flatName): bool
     {
-        // @phpstan-ignore-next-line (list is intentionally empty until populated)
         return in_array($flatName, self::EXCLUDED_FUNCTIONS, true);
     }
 

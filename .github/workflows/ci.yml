@@ -2,18 +2,53 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
+    branches: [master]
 
 jobs:
-  test:
+  ci:
+    name: PHP 8.5 Tests
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.5
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: ffi
-          coverage: xdebug
-      - run: composer install --no-interaction --prefer-dist
-      - run: composer ci
+          extensions: ffi, json
+          ini-values: ffi.enable=1
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
+
+      - name: Pint (lint check)
+        run: ./vendor/bin/pint --test
+
+      - name: PHPStan
+        run: ./vendor/bin/phpstan analyse
+
+      - name: Install build tools
+        run: sudo apt-get install -y gcc make
+
+      - name: Compile fake shim
+        run: make -C tests/fixtures
+
+      - name: Run tests
+        run: ./vendor/bin/pest
+
+      - name: Verify generated/ is up-to-date
+        run: |
+          php bin/codegen
+          git diff --exit-code generated/
