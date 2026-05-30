@@ -13,9 +13,11 @@ declare(strict_types=1);
  * Both prerequisites are checked at runtime; missing either skips the suite.
  */
 
+use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
+use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 
@@ -62,6 +64,23 @@ uint8_t SteamAPI_ISteamUserStats_ClearAchievement(void *self, const char *pchNam
 uint8_t SteamAPI_ISteamUserStats_GetAchievement(void *self, const char *pchName, uint8_t *pbAchieved);
 uint8_t SteamAPI_ISteamUserStats_StoreStats(void *self);
 uint64_t SteamAPI_ISteamUserStats_RequestUserStats(void *self, uint64_t steamIDUser);
+
+void *SteamAPI_SteamApps_v009(void);
+uint8_t SteamAPI_ISteamApps_BIsSubscribed(void *self);
+uint8_t SteamAPI_ISteamApps_BIsAppInstalled(void *self, unsigned int appID);
+uint8_t SteamAPI_ISteamApps_BIsDlcInstalled(void *self, unsigned int appID);
+int SteamAPI_ISteamApps_GetAppBuildId(void *self);
+const char *SteamAPI_ISteamApps_GetCurrentGameLanguage(void *self);
+uint8_t SteamAPI_ISteamApps_GetCurrentBetaName(void *self, char *pchName, int cchNameBufferSize);
+
+void *SteamAPI_SteamUtils_v010(void);
+unsigned int SteamAPI_ISteamUtils_GetAppID(void *self);
+unsigned int SteamAPI_ISteamUtils_GetServerRealTime(void *self);
+unsigned int SteamAPI_ISteamUtils_GetSecondsSinceAppActive(void *self);
+uint8_t SteamAPI_ISteamUtils_IsOverlayEnabled(void *self);
+unsigned char SteamAPI_ISteamUtils_GetCurrentBatteryPower(void *self);
+const char *SteamAPI_ISteamUtils_GetIPCountry(void *self);
+const char *SteamAPI_ISteamUtils_GetSteamUILanguage(void *self);
 CDEF;
 }
 
@@ -175,5 +194,74 @@ describe('UserStats', function (): void {
     it('storeStats() returns true', function (): void {
         $stats = new UserStats($this->ffi);
         expect($stats->storeStats())->toBeTrue();
+    });
+});
+
+describe('Apps', function (): void {
+    it('isSubscribed() returns true', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->isSubscribed())->toBeTrue();
+    });
+
+    it('isAppInstalled() returns true', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->isAppInstalled(480))->toBeTrue();
+    });
+
+    it('isDlcInstalled() returns true', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->isDlcInstalled(481))->toBeTrue();
+    });
+
+    it('getAppBuildId() returns 123', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->getAppBuildId())->toBe(123);
+    });
+
+    it('getCurrentGameLanguage() returns "english"', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->getCurrentGameLanguage())->toBe('english');
+    });
+
+    it('getCurrentBetaName() returns "public"', function (): void {
+        $apps = new Apps($this->ffi);
+        expect($apps->getCurrentBetaName())->toBe('public');
+    });
+});
+
+describe('Utils', function (): void {
+    it('getAppId() returns 480', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getAppId())->toBe(480);
+    });
+
+    it('getServerRealTime() returns 1700000000', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getServerRealTime())->toBe(1700000000);
+    });
+
+    it('getSecondsSinceAppActive() returns 3600', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getSecondsSinceAppActive())->toBe(3600);
+    });
+
+    it('isOverlayEnabled() returns true', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->isOverlayEnabled())->toBeTrue();
+    });
+
+    it('getCurrentBatteryPower() returns 100', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getCurrentBatteryPower())->toBe(100);
+    });
+
+    it('getIpCountry() returns "US"', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getIpCountry())->toBe('US');
+    });
+
+    it('getSteamUiLanguage() returns "english"', function (): void {
+        $utils = new Utils($this->ffi);
+        expect($utils->getSteamUiLanguage())->toBe('english');
     });
 });
