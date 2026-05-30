@@ -6,10 +6,13 @@ The Steamworks SDK is only available through the
 [Steamworks partner portal](https://partner.steamgames.com/) and is subject to Valve's own license.
 Partner-only headers and JSON descriptors must not be committed to a public repository.
 
-The `sdk/` directory (a local development copy) and `generated/` (the codegen output derived from
-it) are both listed in `.gitignore`. `generated/` **is** included in Composer tarballs published
-to Packagist so that end-users who install the package get the pre-built artifacts without needing
-SDK access themselves.
+The `sdk/` directory (a local development copy) is listed in `.gitignore`. The `generated/` PHP +
+cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`)
+**are** committed to git and shipped in the Composer tarballs published to Packagist — this is what
+lets `composer require` work without running codegen, so end-users who install the package get the
+pre-built artifacts without needing SDK access themselves. Only `generated/bin` and
+`generated/steam_api.json` are gitignored. Never hand-edit `generated/` — regenerate via
+`bin/sync-sdk` + `bin/codegen`.
 
 ---
 

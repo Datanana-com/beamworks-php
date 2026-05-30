@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Always start with `/caveman ultra`** — ultra-compressed communication (~75% token reduction) while preserving all technical substance.
 
+**Bootstrap chain**: see [`AGENTS.md`](AGENTS.md) for the universal agent contract and reading order (`AGENTS.md` → `.github/copilot-instructions.md` → relevant `.github/instructions/*.instructions.md` → `SESSION_HANDOFF.md` if present).
+
 ## Project Overview
 
 **beamworks-php**: PHP 8.5+ FFI bindings for Valve's Steamworks SDK (flat C API).
@@ -39,7 +41,7 @@ composer ci                             # lint:check + analyse + test:coverage-c
 # SDK + codegen
 php bin/sync-sdk --sdk-path=/path/to/sdk    # pull SDK into generated/
 php bin/codegen                         # regenerate generated/ from steam_api.json
-make -C tests/fixtures                  # compile fake libsteam shim (C)
+make -C tests/Fixtures                  # compile fake libsteam shim (C)
 
 # Smoke test (requires live Steam client + Spacewar appid 480)
 php bin/steamworks-smoke 480
@@ -52,11 +54,11 @@ php bin/steamworks-smoke 480
 ```
 SteamClient          ← init/shutdown, Fiber pump, PSR-14 dispatch
     ↓
-SteamApi\*           ← typed wrappers per interface (User, Friends, UserStats)
+SteamApi\*           ← typed wrappers per interface (User, Friends, UserStats, Apps, Utils)
     ↓                  returns DTOs; marshals strings/pointers
 SteamFFI             ← raw FFI::cdef; ->call(), ->ffi() escape hatch
     ↓
-generated/           ← codegen output (NEVER commit, never hand-edit)
+generated/           ← codegen output (committed + shipped; never hand-edit)
 ```
 
 ### Layer 1: `SteamFFI` (`src/Ffi/`)
@@ -87,6 +89,8 @@ Implemented interfaces:
 - `User`: `getSteamId()`, `isLoggedOn()`, `getAuthTicketForWebApi()`
 - `Friends`: `getPersonaName()`, `getFriendPersonaName()`, `getFriendCount()`
 - `UserStats`: `getStatInt()`, `setAchievement()`, `storeStats()`, etc.
+- `Apps`: `isSubscribed()`, `isDlcInstalled()`, `getAppBuildId()`, `getCurrentGameLanguage()`, etc.
+- `Utils`: `getAppId()`, `getIpCountry()`, `isOverlayEnabled()`, `getSteamUiLanguage()`, etc.
 
 ### Layer 3: `SteamClient` (`src/SteamClient.php`)
 
@@ -101,7 +105,7 @@ User-facing entry point. Responsibilities:
 
 ### Generated Artifacts (`generated/`)
 
-Produced by `bin/sync-sdk` + `bin/codegen`. Gitignored. Never commit, never hand-edit.
+Produced by `bin/sync-sdk` + `bin/codegen`. The PHP + cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) are committed to git and ship in the Composer tarball — this is what lets `composer require` work without running codegen. Only `generated/bin` and `generated/steam_api.json` are gitignored. Never hand-edit — regenerate via `bin/sync-sdk` + `bin/codegen`.
 
 | File | Purpose |
 |------|---------|
@@ -117,11 +121,11 @@ Source of truth: `steam_api.json` from SDK.
 
 2. **Never hand-edit or commit `generated/`** — modify codegen templates in `src/Codegen/` or `bin/codegen`, re-run `bin/codegen`.
 
-3. **Every new flat function binding needs all four**:
-   - DTO in `src/Dto/`
+3. **Every new flat function binding needs**:
+   - DTO in `src/Dto/` (only when the return is composite)
    - Method in `src/Api/`
    - Unit test in `tests/Unit/Api/`
-   - Contract test stub in `tests/Contract/`
+   - Covered by a round-trip case in the contract suite (single `tests/Contract/SteamFFIContractTest.php`, not one stub per binding)
 
 4. **Callbacks are events** — no polling in userland. Subscribe to `SteamCallbackEvent` via PSR-14 `EventDispatcherInterface`.
 
@@ -164,7 +168,7 @@ Use `/caveman-commit` skill to generate.
 ## Testing Strategy
 
 - **Unit tests** (`tests/Unit/`): No FFI. Coverage: codegen, preprocessor, type map, callback registry.
-- **Contract tests** (`tests/Contract/`): Fake `libsteam_api` shim (compiled from `tests/fixtures/libsteam_fake.c`) returns deterministic values. Validates cdef loads and calls round-trip without live Steam client.
+- **Contract tests** (`tests/Contract/`): Fake `libsteam_api` shim (compiled from `tests/Fixtures/libsteam_fake.c`) returns deterministic values. Single `SteamFFIContractTest.php` validates cdef loads and round-trips all bindings without live Steam client.
 - **Smoke test** (`bin/steamworks-smoke 480`): Requires live Steam client + Spacewar (appid 480). Local validation only, not in CI.
 
 ## Session Continuity
@@ -191,7 +195,7 @@ Order for new `src/Api/` wrappers:
 ## SDK & Generated Artifacts
 
 - `sdk/` — gitignored; local dev copy, never committed
-- `generated/` — gitignored; produced by `bin/sync-sdk` + `bin/codegen`; included in Composer tarballs, not git
+- `generated/` — PHP + cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) are committed to git and ship in the Composer tarball, so `composer require` works without running codegen; only `generated/bin` and `generated/steam_api.json` are gitignored; produced by `bin/sync-sdk` + `bin/codegen`; never hand-edit
 - SDK version tracked in `generated/sdk-version.json`
 - Targets: Linux x64 + Windows x64; macOS best-effort; no 32-bit PHP
 

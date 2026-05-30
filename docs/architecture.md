@@ -13,7 +13,7 @@ SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserSt
 SteamFFI             ← raw FFI::cdef handle; exposes ->call() and ->ffi() escape hatch
     │
 generated/           ← codegen output: cdef header, PHP enums, CallbackRegistry
-                        (gitignored — never commit, never hand-edit)
+                        (committed + ships in Composer tarballs — never hand-edit)
 ```
 
 ---
@@ -66,6 +66,8 @@ Currently implemented interfaces:
 | `Api\User` | `ISteamUser` | `getSteamId()`, `isLoggedOn()`, `getAuthTicketForWebApi()` |
 | `Api\Friends` | `ISteamFriends` | `getPersonaName()`, `getFriendPersonaName()`, `getFriendCount()`, `getFriends()` |
 | `Api\UserStats` | `ISteamUserStats` | `getStatInt()`, `getStatFloat()`, `setAchievement()`, `clearAchievement()`, `getAchievement()`, `storeStats()`, `requestUserStats()` |
+| `Api\Apps` | `ISteamApps` | `getCurrentGameLanguage()`, `isSubscribedApp()`, `isDlcInstalled()`, `getDlcCount()` |
+| `Api\Utils` | `ISteamUtils` | `getAppId()`, `getSteamUiLanguage()`, `isOverlayEnabled()`, `isSteamRunningOnSteamDeck()` |
 
 ---
 
@@ -105,7 +107,12 @@ injected instead.
 
 ## Generated artifacts (`generated/`)
 
-`generated/` is produced by `bin/sync-sdk` + `bin/codegen` and is **gitignored**. Three files:
+`generated/` is produced by `bin/sync-sdk` + `bin/codegen`. The PHP + cdef artifacts
+(`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) **are** committed
+to git **and** bundled into the Composer tarballs published to Packagist — this is what lets
+`composer require` work without running codegen, so end-users get the pre-built artefacts without SDK
+access. Only `generated/bin` and `generated/steam_api.json` are gitignored. Never hand-edit —
+regenerate via `bin/sync-sdk` + `bin/codegen`. Three files:
 
 | File | Purpose |
 |---|---|
@@ -150,11 +157,15 @@ IDs for generated structs is in `Generated\CallbackRegistry`.
 1. **Never call FFI directly from userland.** All FFI access goes through `SteamApi\*` wrappers.
    If a wrapper does not exist yet, add one rather than reaching through to `SteamFFI::ffi()`.
 
-2. **Never commit or hand-edit anything under `generated/`.** Modify codegen templates in
-   `bin/codegen` or type-mapping logic in `src/Codegen/`, then re-run `bin/codegen`.
+2. **Never hand-edit anything under `generated/`.** The PHP + cdef artifacts (`SteamTypes.php`,
+   `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) **are** committed to git and
+   ship in the published Composer tarballs — this is what lets `composer require` work without
+   running codegen. (Only `generated/bin` and `generated/steam_api.json` are gitignored.) Modify
+   codegen templates in `bin/codegen` or type-mapping logic in `src/Codegen/`, then re-run
+   `bin/codegen`.
 
 3. **Every new flat function binding needs all four artefacts:** a DTO in `src/Dto/`, an `Api`
-   method, a unit test, and a fake-shim contract test.
+   method, a unit test, and a round-trip case in the single fake-shim contract suite.
 
 4. **Callbacks are events.** No polling loops in userland code. Subscribe to
    `SteamCallbackEvent` (or a typed subclass) via the PSR-14 dispatcher.

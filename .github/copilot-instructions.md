@@ -1,6 +1,6 @@
 # beamworks-php — Copilot Instructions
 
-PHP 8.3 FFI bindings for Valve's Steamworks SDK flat C API. Package `datanana-com/beamworks-php`, PSR-4 `DatananaCom\BeamworksPhp\`.
+PHP 8.5 FFI bindings for Valve's Steamworks SDK flat C API. Package `datanana-com/beamworks-php`, PSR-4 `DatananaCom\BeamworksPhp\`.
 
 ## Commands
 
@@ -17,7 +17,7 @@ composer test:coverage        # coverage report (xdebug required); enforces 80% 
 composer test:coverage-ci     # coverage + clover XML only; used in CI gate
 php bin/sync-sdk --sdk-path=/path/to/sdk  # pull SDK artifacts into generated/
 php bin/codegen                        # regenerate generated/ from steam_api.json
-make -C tests/fixtures                 # compile fake libsteam shim
+make -C tests/Fixtures                 # compile fake libsteam shim
 php bin/steamworks-smoke 480           # smoke test vs live Steam (Spacewar appid)
 ```
 
@@ -44,20 +44,20 @@ Three layers, each building on one below. **Never skip a layer.**
 ```
 SteamClient          ← init/shutdown, Fiber pump, PSR-14 dispatch, exception mapping
     │
-SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserStats, …)
+SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserStats, Apps, Utils, …)
     │                   returns DTOs from src/Dto/; marshals strings/pointers
 SteamFFI             ← raw FFI::cdef handle; exposes ->call() and ->ffi() escape hatch
     │
 generated/           ← codegen output: cdef header, PHP enums, CallbackRegistry
-                        (gitignored — never commit, never hand-edit)
+                        (committed + shipped in tarball — never hand-edit)
 ```
 
 Key namespaces:
 - `DatananaCom\BeamworksPhp\Ffi\` — `SteamFFI`, `CdefPreprocessor`
 - `DatananaCom\BeamworksPhp\Codegen\` — `TypeMap`, `Overrides`, codegen script logic
-- `DatananaCom\BeamworksPhp\Api\` — one class per Steam interface (`User`, `Friends`, …)
+- `DatananaCom\BeamworksPhp\Api\` — one class per Steam interface (`User`, `Friends`, `UserStats`, `Apps`, `Utils`, …)
 - `DatananaCom\BeamworksPhp\Dto\` — plain value objects returned by Api wrappers
-- `DatananaCom\BeamworksPhp\Events\` — PSR-14 event classes (one per callback struct)
+- `DatananaCom\BeamworksPhp\Events\` — single `SteamCallbackEvent` + `SteamCallbackId` enum (PSR-14)
 - `DatananaCom\BeamworksPhp\` — `SteamClient` (user-facing entry point)
 
 ## Codegen
@@ -84,8 +84,8 @@ Key namespaces:
 ## Golden Rules
 
 1. **Never call FFI directly from userland** — always through `SteamApi\*` wrappers.
-2. **Never commit or hand-edit anything under `generated/`** — modify codegen templates, re-run `bin/codegen`.
-3. **Every new flat function binding needs**: DTO in `src/Dto/`, `Api` method, unit test, fake-shim contract test.
+2. **Never hand-edit anything under `generated/`** — modify codegen templates, re-run `bin/codegen`. The PHP + cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) **are** committed to git and ship in the Composer tarball (only `generated/bin` and `generated/steam_api.json` are gitignored).
+3. **Every new flat function binding needs**: DTO in `src/Dto/` (only when return is composite), `Api` method, unit test, and a round-trip case in the contract suite (`tests/Contract/SteamFFIContractTest.php`).
 4. **Callbacks are events** — no polling loops in userland; subscribe via PSR-14 `EventDispatcherInterface`.
 5. **No Steam Web API** — out of scope; use direct HTTP or `xPaw/steamid` in consuming app.
 
@@ -100,7 +100,7 @@ Valve **manual dispatch mode** (`SteamAPI_ManualDispatch_Init` / `RunFrame` / `G
 ## SDK & Generated Artifacts
 
 - `sdk/` — gitignored; local dev copy, never committed.
-- `generated/` — gitignored; produced by `bin/sync-sdk` + `bin/codegen`; included in Composer tarballs, not git.
+- `generated/` — the PHP + cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) are committed to git and ship in the Composer tarball, so `composer require` works without running codegen; only `generated/bin` and `generated/steam_api.json` are gitignored; produced by `bin/sync-sdk` + `bin/codegen`; never hand-edit.
 - SDK version: 1.64 (March 2026). Tracked in `generated/sdk-version.json`.
 - Targets: Linux x64 + Windows x64. macOS best-effort. No 32-bit PHP, no Alpine musl.
 
@@ -119,7 +119,7 @@ Order for new `src/Api/` wrappers:
 ## Testing
 
 - **Unit tests** (no FFI): codegen, preprocessor, type map, callback registry. Fixture: snapshot of `steam_api.json`.
-- **Contract tests**: fake `libsteam_api` shim (`tests/fixtures/libsteam_fake.c`, compiled via `Makefile`) returns deterministic values — validates cdef loads and calls round-trip without live Steam client.
+- **Contract tests**: fake `libsteam_api` shim (`tests/Fixtures/libsteam_fake.c`, compiled via `Makefile`) returns deterministic values — validates cdef loads and calls round-trip without live Steam client. Single `SteamFFIContractTest.php` round-trips all bindings.
 - **Smoke test** (`bin/steamworks-smoke 480`): requires live Steam client + Spacewar (appid 480). Not run in CI.
 
 ## CdefPreprocessor

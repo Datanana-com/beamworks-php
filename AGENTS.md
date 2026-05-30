@@ -29,12 +29,12 @@ Universal contract for all AI coding agents (Claude Code, Codex, Gemini, GitHub 
 - **Never skip a layer**: userland code calls Api wrappers; Api wrappers call SteamFFI; SteamFFI owns all raw FFI
 - Codegen addendum: **never hand-edit `generated/`** — modify templates in `src/Codegen/`, then re-run `bin/codegen`
 
-### Every New Flat Function Binding Requires All Four
+### Every New Flat Function Binding Requires
 
-1. DTO in `src/Dto/`
+1. DTO in `src/Dto/` (only when the return is composite)
 2. Method in the relevant `src/Api/` class
 3. Unit test in `tests/Unit/Api/`
-4. Contract test stub in `tests/Contract/`
+4. Coverage by a round-trip case in the contract suite (single `tests/Contract/SteamFFIContractTest.php`, not one stub per binding)
 
 ### Commit Convention
 
@@ -59,7 +59,7 @@ composer ci                            # full CI gate: lint:check + analyse + te
 composer test:coverage                 # coverage (xdebug, ≥80%)
 php bin/sync-sdk --sdk-path=/path/to/sdk  # pull SDK artifacts into generated/
 php bin/codegen                        # regenerate generated/ from steam_api.json
-make -C tests/fixtures                 # compile fake libsteam shim
+make -C tests/Fixtures                 # compile fake libsteam shim
 php bin/steamworks-smoke 480           # smoke test vs live Steam (Spacewar)
 ```
 
@@ -72,7 +72,7 @@ php bin/steamworks-smoke 480           # smoke test vs live Steam (Spacewar)
 | FFI bridge | `src/Ffi/` | Raw FFI::cdef handle; `->call()`, `->ffi()` escape hatch; no business logic |
 | Codegen | `src/Codegen/`, `bin/codegen` | Reads `steam_api.json`; emits `generated/` artifacts; never hand-edit output |
 | Events | `src/Events/`, `src/CallResult/` | PSR-14 event classes; CallResultHandle for async returns |
-| Generated | `generated/` | **Never edit manually**; gitignored; produced by codegen pipeline |
+| Generated | `generated/` | **Never edit manually**; PHP + cdef artifacts committed to git + shipped in the Composer tarball (only `generated/bin` and `generated/steam_api.json` are gitignored); produced by codegen pipeline |
 
 ### Which File to Edit for Common Tasks
 
