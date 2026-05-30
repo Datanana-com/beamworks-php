@@ -2,6 +2,8 @@
 
 /vendor
 
+/.claude
+
 /generated/bin
 /generated/steam_api.json
 
@@ -9,6 +11,6 @@
 /coverage-clover.xml
 /.phpunit.cache
 
-/tests/fixtures/*.dll
-/tests/fixtures/*.so
-/tests/fixtures/*.dylib
+/tests/Fixtures/*.dll
+/tests/Fixtures/*.so
+/tests/Fixtures/*.dylib

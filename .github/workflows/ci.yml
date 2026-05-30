@@ -21,7 +21,7 @@ jobs:
           php-version: '8.5'
           extensions: ffi, json
           ini-values: ffi.enable=1
-          coverage: none
+          coverage: pcov
 
       - name: Cache Composer dependencies
         uses: actions/cache@v4
@@ -46,7 +46,7 @@ jobs:
         run: make -C tests/Fixtures
 
       - name: Run tests
-        run: ./vendor/bin/pest
+        run: composer test:coverage-ci
 
       - name: Verify generated/ is up-to-date
         run: |
