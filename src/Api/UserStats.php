@@ -18,13 +18,26 @@ final class UserStats
     }
 
     /**
-     * Request stats for a specific user (async — use CallResultHandle).
+     * Request stats for a specific user. Asynchronous: returns a CallResultHandle
+     * that resolves once Steam delivers the result.
+     *
+     * The handle MUST be registered with the running SteamClient or it never
+     * resolves (await() would hang). registerCallResult() returns the same handle:
+     *
+     *     $handle = $client->registerCallResult($userStats->requestUserStats($steamId));
+     *     while (! $handle->isReady()) {
+     *         $client->tick();
+     *         usleep(16_000);
+     *     }
+     *     $result = $handle->await(); // returns the raw result buffer, or throws on failure/timeout
      */
     public function requestUserStats(int $steamId): CallResultHandle
     {
+        // Keep the raw SteamAPICall_t (uint64) — do NOT (int) cast: values above
+        // PHP_INT_MAX surface as float and an int cast would corrupt the map key.
         $callId = $this->ffi->call('SteamAPI_ISteamUserStats_RequestUserStats', $this->self, $steamId);
 
-        return new CallResultHandle((int) $callId, SteamCallbackId::UserStatsReceived->value);
+        return new CallResultHandle($callId, SteamCallbackId::UserStatsReceived->value);
     }
 
     public function getStatInt(string $name): ?int
@@ -47,6 +60,16 @@ final class UserStats
         }
 
         return (float) $data->cdata;
+    }
+
+    public function setStatInt(string $name, int $value): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUserStats_SetStatInt32', $this->self, $name, $value) !== 0;
+    }
+
+    public function setStatFloat(string $name, float $value): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUserStats_SetStatFloat', $this->self, $name, $value) !== 0;
     }
 
     /**

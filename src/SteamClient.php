@@ -17,6 +17,16 @@ use Psr\Log\NullLogger;
 
 final class SteamClient
 {
+    /**
+     * SteamAPICallCompleted_t callback id (k_iSteamAPICallCompleted). In manual
+     * dispatch every async CallResult surfaces under this id, NOT under the real
+     * result's callback id (e.g. UserStatsReceived_t = 1101).
+     */
+    private const STEAM_API_CALL_COMPLETED = 703;
+
+    /** Default client-side CallResult timeout (ms); Steam delivers no timeout itself. */
+    private const CALL_RESULT_TIMEOUT_MS = 30000;
+
     private bool $initialized = false;
 
     /** @var \Fiber<void, void, void, void>|null */
@@ -26,6 +36,9 @@ final class SteamClient
 
     /** @var array<string, CallResultHandle> key = stringified SteamAPICall_t */
     private array $pendingCallResults = [];
+
+    /** @var array<string, float> key = stringified SteamAPICall_t, value = monotonic deadline (seconds) */
+    private array $callResultDeadlines = [];
 
     public function __construct(
         private readonly SteamFFIInterface $ffi,
@@ -170,6 +183,13 @@ final class SteamClient
         }
 
         $this->fiber = null;
+
+        // Reject any still-pending CallResults so awaiting Fibers don't deadlock.
+        foreach ($this->pendingCallResults as $key => $handle) {
+            $handle->reject('pump stopped');
+            unset($this->pendingCallResults[$key], $this->callResultDeadlines[$key]);
+        }
+
         $this->logger->info('Steam pump stopped');
     }
 
@@ -178,8 +198,27 @@ final class SteamClient
         return $this->initialized;
     }
 
+    /**
+     * Register an async CallResult handle so the pump can resolve it when the
+     * matching SteamAPICallCompleted_t (id 703) arrives. The handle is keyed by
+     * its SteamAPICall_t; without registration await() would hang forever.
+     *
+     * @param  int  $timeoutMs  client-side timeout; the handle is rejected with
+     *                          'timeout' if no result arrives in this window.
+     */
+    public function registerCallResult(CallResultHandle $handle, int $timeoutMs = self::CALL_RESULT_TIMEOUT_MS): CallResultHandle
+    {
+        $key = (string) $handle->callId;
+        $this->pendingCallResults[$key] = $handle;
+        $this->callResultDeadlines[$key] = microtime(true) + ($timeoutMs / 1000);
+
+        return $handle;
+    }
+
     private function drainCallbacks(mixed $pipe): void
     {
+        $this->sweepCallResultTimeouts();
+
         $this->ffi->call('SteamAPI_ManualDispatch_RunFrame', $pipe);
 
         $callbackMsg = $this->ffi->newCdata('CallbackMsg_t');
@@ -187,7 +226,11 @@ final class SteamClient
         while ($this->ffi->call('SteamAPI_ManualDispatch_GetNextCallback', $pipe, $this->ffi->addr($callbackMsg)) !== 0) {
             $callbackId = (int) $callbackMsg->m_iCallback;
 
-            $this->resolveCallResults($callbackId, $callbackMsg);
+            // A completed async CallResult surfaces as SteamAPICallCompleted_t (703);
+            // resolve it BEFORE FreeLastCallback frees the buffer m_pubParam points into.
+            if ($callbackId === self::STEAM_API_CALL_COMPLETED) {
+                $this->resolveApiCall($pipe, $callbackMsg);
+            }
 
             $structName = class_exists(CallbackRegistry::class)
                 ? CallbackRegistry::getStruct($callbackId)
@@ -202,12 +245,85 @@ final class SteamClient
         }
     }
 
-    private function resolveCallResults(int $callbackId, mixed $callbackMsg): void
+    /**
+     * Unwrap a SteamAPICallCompleted_t envelope, match it to a pending handle by
+     * its SteamAPICall_t, fetch the typed result via GetAPICallResult, and
+     * resolve (or reject on IOFailure) that exact handle. Matching on the
+     * SteamAPICall_t — not the callback id — keeps concurrent calls of the same
+     * type from cross-resolving.
+     */
+    private function resolveApiCall(mixed $pipe, mixed $callbackMsg): void
     {
-        foreach ($this->pendingCallResults as $key => $handle) {
-            if ($handle->expectedCallbackId === $callbackId) {
-                $handle->resolve($callbackMsg);
-                unset($this->pendingCallResults[$key]);
+        // Escape hatch: deref the uint8_t* envelope as SteamAPICallCompleted_t*.
+        // SteamFFIInterface has no typed cast() wrapper yet (adding one ripples to
+        // every mock implementer); use the raw \FFI handle here.
+        // @phpstan-ignore-next-line (cast() lives on \FFI, not the object return type)
+        $completed = $this->ffi->ffi()->cast('SteamAPICallCompleted_t*', $callbackMsg->m_pubParam);
+
+        $hAsyncCall = $completed->m_hAsyncCall;
+        $key = (string) $hAsyncCall;
+
+        $handle = $this->pendingCallResults[$key] ?? null;
+        if ($handle === null) {
+            // Another subsystem's CallResult (or one we never registered) — ignore.
+            return;
+        }
+
+        $realCallbackId = (int) $completed->m_iCallback;
+        $cubParam = (int) $completed->m_cubParam;
+
+        // m_cubParam is backend-controlled; a zero/negative size would build char[0],
+        // which PHP FFI rejects. Treat a non-positive payload as a failed result.
+        if ($cubParam <= 0) {
+            unset($this->pendingCallResults[$key], $this->callResultDeadlines[$key]);
+            $handle->reject('empty CallResult payload');
+
+            return;
+        }
+
+        // The envelope's real callback id should equal what the handle expected; a
+        // mismatch signals a mis-registration. Log it, but still resolve — the
+        // SteamAPICall_t match is authoritative and this path is unverified live.
+        if ($realCallbackId !== $handle->expectedCallbackId) {
+            $this->logger->warning('CallResult callback id mismatch', [
+                'expected' => $handle->expectedCallbackId,
+                'actual' => $realCallbackId,
+            ]);
+        }
+
+        $buffer = $this->ffi->newCdata("char[{$cubParam}]");
+        $failed = $this->ffi->newCdata('uint8_t');
+
+        $ok = $this->ffi->call(
+            'SteamAPI_ManualDispatch_GetAPICallResult',
+            $pipe,
+            $hAsyncCall,
+            $this->ffi->addr($buffer),
+            $cubParam,
+            $realCallbackId,
+            $this->ffi->addr($failed),
+        );
+
+        unset($this->pendingCallResults[$key], $this->callResultDeadlines[$key]);
+
+        if ($ok === 0 || $failed->cdata !== 0) {
+            $handle->reject('IOFailure (Steam backend)');
+
+            return;
+        }
+
+        $handle->resolve($buffer);
+    }
+
+    /** Reject and drop any pending CallResult whose client-side deadline elapsed. */
+    private function sweepCallResultTimeouts(): void
+    {
+        $now = microtime(true);
+
+        foreach ($this->callResultDeadlines as $key => $deadline) {
+            if ($deadline <= $now) {
+                $this->pendingCallResults[$key]->reject('timeout');
+                unset($this->pendingCallResults[$key], $this->callResultDeadlines[$key]);
             }
         }
     }

@@ -32,6 +32,8 @@ function makeUserStatsFfi(array $overrides = [], array $cdataValues = []): Steam
                 'SteamAPI_ISteamUserStats_GetStatInt32' => 1,
                 'SteamAPI_ISteamUserStats_GetStatFloat' => 1,
                 'SteamAPI_ISteamUserStats_GetAchievement' => 1,
+                'SteamAPI_ISteamUserStats_SetStatInt32' => 1,
+                'SteamAPI_ISteamUserStats_SetStatFloat' => 1,
                 'SteamAPI_ISteamUserStats_SetAchievement' => 1,
                 'SteamAPI_ISteamUserStats_ClearAchievement' => 1,
                 'SteamAPI_ISteamUserStats_StoreStats' => 1,
@@ -102,6 +104,53 @@ describe('UserStats', function () {
         });
     });
 
+    describe('setStatInt()', function () {
+        it('passes the stat name and value to the flat fn and returns true', function () {
+            $ffi = makeUserStatsFfi();
+            $stats = new UserStats($ffi);
+
+            expect($stats->setStatInt('total_wins', 7))->toBeTrue();
+
+            $call = array_values(array_filter(
+                $ffi->calls,
+                fn ($c) => $c['fn'] === 'SteamAPI_ISteamUserStats_SetStatInt32',
+            ))[0];
+            // args: [self, name, value]
+            expect($call['args'][1])->toBe('total_wins')
+                ->and($call['args'][2])->toBe(7);
+        });
+
+        it('returns false when FFI returns 0', function () {
+            $ffi = makeUserStatsFfi(['SteamAPI_ISteamUserStats_SetStatInt32' => fn () => 0]);
+            $stats = new UserStats($ffi);
+
+            expect($stats->setStatInt('total_wins', 7))->toBeFalse();
+        });
+    });
+
+    describe('setStatFloat()', function () {
+        it('passes the stat name and value to the flat fn and returns true', function () {
+            $ffi = makeUserStatsFfi();
+            $stats = new UserStats($ffi);
+
+            expect($stats->setStatFloat('accuracy', 0.75))->toBeTrue();
+
+            $call = array_values(array_filter(
+                $ffi->calls,
+                fn ($c) => $c['fn'] === 'SteamAPI_ISteamUserStats_SetStatFloat',
+            ))[0];
+            expect($call['args'][1])->toBe('accuracy')
+                ->and($call['args'][2])->toBe(0.75);
+        });
+
+        it('returns false when FFI returns 0', function () {
+            $ffi = makeUserStatsFfi(['SteamAPI_ISteamUserStats_SetStatFloat' => fn () => 0]);
+            $stats = new UserStats($ffi);
+
+            expect($stats->setStatFloat('accuracy', 0.75))->toBeFalse();
+        });
+    });
+
     describe('getAchievement()', function () {
         it('returns true when cdata is 1 and FFI succeeds', function () {
             $ffi = makeUserStatsFfi([], [1]);
@@ -167,6 +216,18 @@ describe('UserStats', function () {
             expect($handle)->toBeInstanceOf(CallResultHandle::class)
                 ->and($handle->callId)->toBe(9999)
                 ->and($handle->expectedCallbackId)->toBe(1101);
+        });
+
+        it('preserves the raw SteamAPICall_t without an int cast', function () {
+            // A uint64 above PHP_INT_MAX surfaces from FFI as a float; the wrapper
+            // must NOT (int) cast it or the map key would be corrupted.
+            $raw = 9.2233720368548e18;
+            $ffi = makeUserStatsFfi(['SteamAPI_ISteamUserStats_RequestUserStats' => fn () => $raw]);
+            $stats = new UserStats($ffi);
+
+            $handle = $stats->requestUserStats(76561198000000001);
+
+            expect($handle->callId)->toBe($raw);
         });
     });
 });
