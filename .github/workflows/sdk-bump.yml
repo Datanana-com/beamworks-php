@@ -4,33 +4,79 @@ on:
   workflow_dispatch:
     inputs:
       sdk_url:
-        description: 'Direct download URL for SDK zip'
+        description: 'Direct download URL for the Steamworks SDK zip (partner.steamgames.com)'
         required: true
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
   bump:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
         with:
           php-version: '8.5'
-          extensions: ffi
+          extensions: ffi, json
+          ini-values: ffi.enable=1
+
       - run: composer install --no-interaction --prefer-dist
-      - name: Download SDK
+
+      - name: Download and sync SDK
         env:
+          # Pass inputs/secrets via env — never interpolate ${{ }} into the shell.
+          SDK_URL: ${{ github.event.inputs.sdk_url }}
           STEAMWORKS_PARTNER_COOKIE: ${{ secrets.STEAMWORKS_PARTNER_COOKIE }}
         run: |
-          curl -L -b "steamLoginSecure=${STEAMWORKS_PARTNER_COOKIE}" \
-               "${{ github.event.inputs.sdk_url }}" -o sdk.zip
-          unzip sdk.zip -d sdk-extract
-      - run: php bin/sync-sdk --sdk-path=sdk-extract
-      - run: php bin/codegen
+          set -euo pipefail
+
+          if [ -z "${STEAMWORKS_PARTNER_COOKIE}" ]; then
+            echo "::error::STEAMWORKS_PARTNER_COOKIE secret is empty."
+            exit 1
+          fi
+
+          # Only send the partner cookie to an allowlisted host.
+          rest="${SDK_URL#*://}"; host="${rest%%/*}"; host="${host%%:*}"
+          case "$host" in
+            partner.steamgames.com) ;;
+            *)
+              echo "::error::sdk_url host '$host' is not allowlisted (expected partner.steamgames.com)."
+              exit 1
+              ;;
+          esac
+
+          # -f: fail on HTTP error (don't save an HTML error page as sdk.zip).
+          curl -fSL --cookie "steamLoginSecure=${STEAMWORKS_PARTNER_COOKIE}" "$SDK_URL" -o sdk.zip
+          if ! unzip -tq sdk.zip > /dev/null 2>&1; then
+            echo "::error::Downloaded file is not a valid zip (check the cookie and URL)."
+            exit 1
+          fi
+          unzip -q sdk.zip -d sdk-extract
+
+          # The zip may nest under a top-level folder — locate the real SDK root.
+          json=$(find sdk-extract -path '*/public/steam/steam_api.json' | head -1)
+          if [ -z "$json" ]; then
+            echo "::error::Could not find public/steam/steam_api.json in the extracted SDK."
+            exit 1
+          fi
+          sdk_root=$(dirname "$(dirname "$(dirname "$json")")")
+          echo "Resolved SDK root: $sdk_root"
+
+          # sync-sdk refreshes resources/steam_api.json (codegen's committed source)
+          # and exports SDK_VERSION to $GITHUB_ENV; codegen then regenerates from it.
+          php bin/sync-sdk --sdk-path="$sdk_root"
+          php bin/codegen
+
       - name: Create PR
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6
         with:
           title: 'chore(sdk): bump to v${{ env.SDK_VERSION }}'
           branch: sdk-bump-auto
           commit-message: 'chore(sdk): bump to v${{ env.SDK_VERSION }}'
-          body: 'Automated SDK bump. Review generated/ diff only.'
-          add-paths: generated/
+          body: 'Automated SDK bump to v${{ env.SDK_VERSION }}. Review the generated/ and resources/ diff.'
+          add-paths: |
+            generated/
+            resources/steam_api.json
