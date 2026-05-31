@@ -5,6 +5,7 @@ declare(strict_types=1);
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
 
@@ -464,7 +465,7 @@ describe('SteamClient callback pump — CallResult resolution', function () {
 
         $fiber = new Fiber(fn () => $handle->await());
         expect(fn () => $fiber->start())
-            ->toThrow(\DatananaCom\BeamworksPhp\Exception\SteamCallResultException::class, 'IOFailure');
+            ->toThrow(SteamCallResultException::class, 'IOFailure');
     });
 
     it('ignores a 703 envelope whose SteamAPICall_t was never registered', function () {

@@ -34,10 +34,10 @@ final class SteamClient
 
     private bool $stopRequested = false;
 
-    /** @var array<string, CallResultHandle> key = stringified SteamAPICall_t */
+    /** @var array<int|string, CallResultHandle> key = stringified SteamAPICall_t (PHP coerces numeric strings to int keys) */
     private array $pendingCallResults = [];
 
-    /** @var array<string, float> key = stringified SteamAPICall_t, value = monotonic deadline (seconds) */
+    /** @var array<int|string, float> key = stringified SteamAPICall_t, value = monotonic deadline (seconds) */
     private array $callResultDeadlines = [];
 
     public function __construct(

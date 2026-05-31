@@ -1,5 +1,4 @@
 <?php
-
 /* AUTO-GENERATED — do not edit. Run bin/codegen to regenerate. */
 declare(strict_types=1);
 
@@ -619,7 +618,6 @@ enum ERemoteStoragePublishedFileVisibility: int
 enum EWorkshopFileType: int
 {
     case First = 0;
-
     const Community = self::First;
     case Microtransaction = 1;
     case Collection = 2;
@@ -2361,11 +2359,9 @@ enum ESteamNetConnectionEnd: int
 {
     case _Invalid = 0;
     case _App_Min = 1000;
-
     const _App_Generic = self::_App_Min;
     case _App_Max = 1999;
     case _AppException_Min = 2000;
-
     const _AppException_Generic = self::_AppException_Min;
     case _AppException_Max = 2999;
     case _Local_Min = 3000;
@@ -2540,198 +2536,101 @@ enum EServerMode: int
 final class SteamConsts
 {
     const k_uAppIdInvalid = 0x0;
-
     const k_uDepotIdInvalid = 0x0;
-
     const k_uAPICallInvalid = 0x0;
-
     const k_uAccountIdInvalid = 0;
-
     const k_ulPartyBeaconIdInvalid = 0;
-
     const k_HAuthTicketInvalid = 0;
-
     const k_unSteamAccountIDMask = 0xFFFFFFF;
-
     const k_unSteamAccountInstanceMask = 0x000FFFF;
-
     const k_unSteamUserDefaultInstance = 1;
-
     const k_cchGameExtraInfoMax = 64;
-
     const k_cchMaxSteamErrMsg = 1024;
-
     const k_cchMaxFriendsGroupName = 64;
-
     const k_cFriendsGroupLimit = 100;
-
-    const k_FriendsGroupID_Invalid = -1;
-
+    const k_FriendsGroupID_Invalid = - 1;
     const k_cEnumerateFollowersMax = 50;
-
     const k_usFriendGameInfoQueryPort_NotInitialized = 0xFFF;
-
     const k_usFriendGameInfoQueryPort_Error = 0xFFFE;
-
     const k_cubChatMetadataMax = 8192;
-
     const k_cbMaxGameServerGameDir = 32;
-
     const k_cbMaxGameServerMapName = 32;
-
     const k_cbMaxGameServerGameDescription = 64;
-
     const k_cbMaxGameServerName = 64;
-
     const k_cbMaxGameServerTags = 128;
-
     const k_cbMaxGameServerGameData = 2048;
-
-    const HSERVERQUERY_INVALID = 0xFFFFFFF;
-
+    const HSERVERQUERY_INVALID = 0xfffffff;
     const k_unFavoriteFlagNone = 0x00;
-
     const k_unFavoriteFlagFavorite = 0x01;
-
     const k_unFavoriteFlagHistory = 0x02;
-
     const k_unMaxCloudFileChunkSize = 100 * 1024 * 1024;
-
     const k_PublishedFileIdInvalid = 0;
-
     const k_UGCHandleInvalid = ~0;
-
     const k_PublishedFileUpdateHandleInvalid = ~0;
-
     const k_UGCFileStreamHandleInvalid = ~0;
-
     const k_cchPublishedDocumentTitleMax = 128 + 1;
-
     const k_cchPublishedDocumentDescriptionMax = 8000;
-
     const k_cchPublishedDocumentChangeDescriptionMax = 8000;
-
     const k_unEnumeratePublishedFilesMaxResults = 50;
-
     const k_cchTagListMax = 1024 + 1;
-
     const k_cchFilenameMax = 260;
-
     const k_cchPublishedFileURLMax = 256;
-
     const k_cubAppProofOfPurchaseKeyMax = 240;
-
     const k_nScreenshotMaxTaggedUsers = 32;
-
     const k_nScreenshotMaxTaggedPublishedFiles = 32;
-
     const k_cubUFSTagTypeMax = 255;
-
     const k_cubUFSTagValueMax = 255;
-
     const k_ScreenshotThumbWidth = 200;
-
     const k_UGCQueryHandleInvalid = ~0;
-
     const k_UGCUpdateHandleInvalid = ~0;
-
     const kNumUGCResultsPerPage = 50;
-
     const k_cchDeveloperMetadataMax = 5000;
-
     const INVALID_HTMLBROWSER = 0;
-
     const k_SteamItemInstanceIDInvalid = ~0;
-
-    const k_SteamInventoryResultInvalid = -1;
-
+    const k_SteamInventoryResultInvalid = - 1;
     const k_SteamInventoryUpdateHandleInvalid = ~0;
-
     const k_unMaxTimelinePriority = 1000;
-
     const k_unTimelinePriority_KeepCurrentValue = 1000000;
-
     const k_flMaxTimelineEventDuration = 600.;
-
     const k_cchMaxPhaseIDLength = 64;
-
     const k_HSteamNetConnection_Invalid = 0;
-
     const k_HSteamListenSocket_Invalid = 0;
-
     const k_HSteamNetPollGroup_Invalid = 0;
-
     const k_cchMaxSteamNetworkingErrMsg = 1024;
-
     const k_cchSteamNetworkingMaxConnectionCloseReason = 128;
-
     const k_cchSteamNetworkingMaxConnectionDescription = 128;
-
     const k_cchSteamNetworkingMaxConnectionAppName = 32;
-
     const k_nSteamNetworkConnectionInfoFlags_Unauthenticated = 1;
-
     const k_nSteamNetworkConnectionInfoFlags_Unencrypted = 2;
-
     const k_nSteamNetworkConnectionInfoFlags_LoopbackBuffers = 4;
-
     const k_nSteamNetworkConnectionInfoFlags_Fast = 8;
-
     const k_nSteamNetworkConnectionInfoFlags_Relayed = 16;
-
     const k_nSteamNetworkConnectionInfoFlags_DualWifi = 32;
-
     const k_cbMaxSteamNetworkingSocketsMessageSizeSend = 512 * 1024;
-
     const k_nSteamNetworkingSend_Unreliable = 0;
-
     const k_nSteamNetworkingSend_NoNagle = 1;
-
     const k_nSteamNetworkingSend_UnreliableNoNagle = k_nSteamNetworkingSend_Unreliable | k_nSteamNetworkingSend_NoNagle;
-
     const k_nSteamNetworkingSend_NoDelay = 4;
-
     const k_nSteamNetworkingSend_UnreliableNoDelay = k_nSteamNetworkingSend_Unreliable | k_nSteamNetworkingSend_NoDelay | k_nSteamNetworkingSend_NoNagle;
-
     const k_nSteamNetworkingSend_Reliable = 8;
-
     const k_nSteamNetworkingSend_ReliableNoNagle = k_nSteamNetworkingSend_Reliable | k_nSteamNetworkingSend_NoNagle;
-
     const k_nSteamNetworkingSend_UseCurrentThread = 16;
-
     const k_nSteamNetworkingSend_AutoRestartBrokenSession = 32;
-
     const k_cchMaxSteamNetworkingPingLocationString = 1024;
-
-    const k_nSteamNetworkingPing_Failed = -1;
-
-    const k_nSteamNetworkingPing_Unknown = -2;
-
-    const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Default = -1;
-
+    const k_nSteamNetworkingPing_Failed = - 1;
+    const k_nSteamNetworkingPing_Unknown = - 2;
+    const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Default = - 1;
     const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Disable = 0;
-
     const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Relay = 1;
-
     const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Private = 2;
-
     const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Public = 4;
-
-    const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_All = 0x7FFFFFF;
-
-    const k_SteamDatagramPOPID_dev = (100 << 16) | (101 << 8) | 118;
-
-    const STEAMGAMESERVER_QUERY_PORT_SHARED = 0xFFF;
-
+    const k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_All = 0x7ffffff;
+    const k_SteamDatagramPOPID_dev = (  100 << 16 ) | (  101 << 8 ) |  118;
+    const STEAMGAMESERVER_QUERY_PORT_SHARED = 0xfff;
     const MASTERSERVERUPDATERPORT_USEGAMESOCKETSHARE = STEAMGAMESERVER_QUERY_PORT_SHARED;
-
     const k_cbSteamDatagramMaxSerializedTicket = 512;
-
     const k_cbMaxSteamDatagramGameCoordinatorServerLoginAppData = 2048;
-
     const k_cbMaxSteamDatagramGameCoordinatorServerLoginSerialized = 4096;
-
     const k_cbSteamNetworkingSocketsFakeUDPPortRecommendedMTU = 1200;
-
     const k_cbSteamNetworkingSocketsFakeUDPPortMaxMessageSize = 4096;
 }
