@@ -115,13 +115,13 @@ $dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent
 event), so drive the pump until the handle is ready rather than listening for a callback ID.
 
 ```php
-use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\SteamClient;
 
 $client = SteamClient::create();
 $client->init(480);
 
-$stats = new UserStats($ffi);
+$stats = $client->stats();
+$steamId = 76561197960287930; // the user whose stats you want to load
 
 // requestUserStats() is a CallResult: register the returned handle so the pump can
 // resolve it (registerCallResult() returns the same handle), then drive tick().
@@ -146,6 +146,7 @@ Some Steam calls return a `SteamAPICall_t` handle that resolves to a result stru
 are wrapped as `CallResultHandle`. **Register the handle with the client** or it never resolves:
 
 ```php
+// Continues the example above ($client initialized, $stats = $client->stats(), $steamId set):
 $handle = $client->registerCallResult($stats->requestUserStats($steamId));
 // $handle->isReady() === false immediately after the call
 
@@ -178,7 +179,6 @@ if it is not yet ready and called outside a Fiber.
 ## Auth ticket example
 
 ```php
-use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\SteamClient;
@@ -195,8 +195,7 @@ $dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent
 $client = SteamClient::create($dispatcher);
 $client->init(480);
 
-$user = new User($ffi);
-$ticketHandle = $user->getAuthTicketForWebApi('myservice'); // kicks off the async request
+$ticketHandle = $client->user()->getAuthTicketForWebApi('myservice'); // kicks off the async request
 
 $client->start();
 

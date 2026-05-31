@@ -65,9 +65,9 @@ Currently implemented interfaces:
 |---|---|---|
 | `Api\User` | `ISteamUser` | `getSteamId()`, `isLoggedOn()`, `getAuthTicketForWebApi()` |
 | `Api\Friends` | `ISteamFriends` | `getPersonaName()`, `getFriendPersonaName()`, `getFriendCount()`, `getFriends()` |
-| `Api\UserStats` | `ISteamUserStats` | `getStatInt()`, `getStatFloat()`, `setAchievement()`, `clearAchievement()`, `getAchievement()`, `storeStats()`, `requestUserStats()` |
-| `Api\Apps` | `ISteamApps` | `getCurrentGameLanguage()`, `isSubscribedApp()`, `isDlcInstalled()`, `getDlcCount()` |
-| `Api\Utils` | `ISteamUtils` | `getAppId()`, `getSteamUiLanguage()`, `isOverlayEnabled()`, `isSteamRunningOnSteamDeck()` |
+| `Api\UserStats` | `ISteamUserStats` | `getStatInt()`, `getStatFloat()`, `setStatInt()`, `setStatFloat()`, `setAchievement()`, `clearAchievement()`, `getAchievement()`, `storeStats()`, `requestUserStats()` |
+| `Api\Apps` | `ISteamApps` | `isSubscribed()`, `isAppInstalled()`, `isDlcInstalled()`, `getAppBuildId()`, `getCurrentGameLanguage()`, `getCurrentBetaName()` |
+| `Api\Utils` | `ISteamUtils` | `getAppId()`, `getServerRealTime()`, `getSecondsSinceAppActive()`, `isOverlayEnabled()`, `getCurrentBatteryPower()`, `getIpCountry()`, `getSteamUiLanguage()` |
 
 ---
 
@@ -86,7 +86,11 @@ The user-facing entry point. Responsibilities:
 - **`->tick()`** — resume the Fiber by one frame. Use this in Octane / daemon event loops where
   you own the scheduler.
 - **`->stop()`** — signals the Fiber to exit cleanly on its next resume.
-- **`->shutdown()`** — calls `->stop()` then `SteamAPI_Shutdown`. Idempotent.
+- **`->shutdown()`** — calls `->stop()` then `SteamAPI_Shutdown`. Idempotent. Clears cached wrappers.
+- **`->user()` / `->friends()` / `->stats()` / `->apps()` / `->utils()`** — typed `SteamApi\*`
+  wrappers, built lazily from the client's own FFI handle and cached. These are how userland reaches
+  Layer 2 — consumers never construct wrappers or touch `SteamFFI` themselves. They throw
+  `SteamException` if called before `->init()`.
 
 The callback pump inside the Fiber calls Valve's manual dispatch API on every frame:
 
