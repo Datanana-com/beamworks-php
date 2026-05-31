@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-05-31
+
+### Added
+
+- `SteamClient::user()`, `friends()`, `stats()`, `apps()`, `utils()` — lazy, cached
+  accessors that vend the typed API wrappers from the client's own FFI handle, so
+  consumers no longer hand-wire `new User($ffi)` or touch the `SteamFFI` layer.
+
+### Changed
+
+- Consumer-facing docs rewritten around the facade: README quickstart, badges, TOC,
+  requirements / binary-placement / exception tables, and ASCII lifecycle + callback
+  diagrams. Maintainer-only workflow moved out of the README.
+- `SteamFFI::load()` errors now point to consumer remedies (drop the redistributable
+  or set `STEAMWORKS_LIB_PATH`) instead of the dev-only `bin/sync-sdk` / `bin/codegen`.
+
+### Fixed
+
+- `docs/architecture.md` listed `Apps`/`Utils` methods that do not exist.
+- README error-handling example wrapped only `init()`, missing the exception thrown by
+  `create()`; both are now inside the `try`.
+- Composer dist tarball no longer ships maintainer/agent docs, dev configs, or the
+  635 KB codegen-only `resources/steam_api.json` (expanded `export-ignore`).
+
 ## [1.0.0] - 2026-05-31
 
 Initial release.
@@ -25,5 +49,6 @@ Initial release.
 - Coverage gate enforcement in CI.
 - Stale agent docs.
 
-[Unreleased]: https://github.com/datanana-com/beamworks-php/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/datanana-com/beamworks-php/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/datanana-com/beamworks-php/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/datanana-com/beamworks-php/releases/tag/v1.0.0
