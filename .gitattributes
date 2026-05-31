@@ -1,5 +1,27 @@
-# Exclude dev/test artifacts from Composer dist tarballs
+# Keep the Composer dist tarball to what a consumer needs (src/, generated/,
+# docs consumers read, LICENSE, README, CHANGELOG, SECURITY, composer.json).
+# Everything below is dev / maintainer / agent tooling and is stripped from
+# `composer require` installs via export-ignore.
+
+# Dev & build tooling
 /sdk export-ignore
 /tests export-ignore
 /bin export-ignore
 /.github export-ignore
+/resources export-ignore
+/docs/sdk-sync.md export-ignore
+.editorconfig export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+phpstan.neon export-ignore
+phpunit.xml export-ignore
+pint.json export-ignore
+steam_appid.txt export-ignore
+
+# Maintainer & agent docs
+AGENTS.md export-ignore
+CLAUDE.md export-ignore
+CONTRIBUTING.md export-ignore
+CODEOWNERS export-ignore
+plan.md export-ignore
+SESSION_HANDOFF.md export-ignore

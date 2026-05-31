@@ -4,6 +4,9 @@
 
 /.claude
 
+# Transient session-continuity note (kept locally per CLAUDE.md, not published)
+/SESSION_HANDOFF.md
+
 /generated/bin
 /generated/steam_api.json
 

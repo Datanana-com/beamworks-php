@@ -81,7 +81,7 @@ describe('SteamFFI::load()', function (): void {
             ->toThrow(SteamLibraryNotFoundException::class, 'not found');
     });
 
-    it('lib error message names the missing path and suggests bin/sync-sdk', function (): void {
+    it('lib error message names the missing path and points to consumer remedies', function (): void {
         $cdef = makeTempCdef();
         $this->tempFiles[] = $cdef;
 
@@ -95,7 +95,8 @@ describe('SteamFFI::load()', function (): void {
         expect($caught)->not->toBeNull();
         expect($caught->getMessage())
             ->toContain('/nonexistent/libsteam_api.so')
-            ->toContain('bin/sync-sdk');
+            ->toContain('STEAMWORKS_LIB_PATH')
+            ->not->toContain('bin/sync-sdk');
     });
 
     it('throws SteamException when no lib path is found via auto-detection', function (): void {

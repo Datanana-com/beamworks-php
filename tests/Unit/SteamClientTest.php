@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use DatananaCom\BeamworksPhp\Api\Apps;
+use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\User;
+use DatananaCom\BeamworksPhp\Api\UserStats;
+use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
+use DatananaCom\BeamworksPhp\Exception\SteamException;
 use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
@@ -241,5 +247,43 @@ describe('SteamClient::registerCallResult()', function () {
         $fiber = new Fiber(fn () => $handle->await());
         expect(fn () => $fiber->start())
             ->toThrow(SteamCallResultException::class, 'CallResult failed: timeout');
+    });
+});
+
+describe('SteamClient API wrapper accessors', function () {
+    it('throws before init() so stale interface pointers can never be used', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+
+        expect(fn () => $client->user())
+            ->toThrow(SteamException::class, 'Call init() before accessing user()');
+    });
+
+    it('vends each typed wrapper after init()', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+
+        expect($client->user())->toBeInstanceOf(User::class)
+            ->and($client->friends())->toBeInstanceOf(Friends::class)
+            ->and($client->stats())->toBeInstanceOf(UserStats::class)
+            ->and($client->apps())->toBeInstanceOf(Apps::class)
+            ->and($client->utils())->toBeInstanceOf(Utils::class);
+    });
+
+    it('caches the wrapper instance across calls', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+
+        expect($client->stats())->toBe($client->stats());
+    });
+
+    it('rebuilds wrappers after shutdown + re-init', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+        $first = $client->user();
+
+        $client->shutdown();
+        $client->init(480);
+
+        expect($client->user())->not->toBe($first);
     });
 });
