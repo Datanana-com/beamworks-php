@@ -7,7 +7,7 @@ redistributable Steamworks SDK binaries.
 
 - PHP 8.5+ (64-bit only — 32-bit is not supported)
 - `ext-ffi` enabled
-- Steamworks SDK 1.60+ — requires [Steamworks partner access](https://partner.steamgames.com/)
+- Steamworks SDK 1.64 — requires [Steamworks partner access](https://partner.steamgames.com/)
 - Linux x64 or Windows x64 (macOS best-effort)
 
 ## Installation
@@ -18,21 +18,33 @@ composer require datanana-com/beamworks-php
 
 ## Setup
 
-The SDK headers and binaries are **not** bundled in the package (Valve's redistribution policy).
-You need to sync them from your local SDK copy before use:
+The package **ships the prebuilt cdef header, PHP enums, and callback registry** in `generated/`
+(committed to the repo and included in the Composer tarball). As a consumer you do **not** run
+codegen — those artifacts are already there.
+
+The only thing you must supply is the **Steam redistributable binary** (Valve's redistribution
+policy forbids bundling it). Make it available in any one of these ways:
 
 ```bash
-# 1. Copy SDK artifacts into generated/ and write generated/sdk-version.json
-php bin/sync-sdk --sdk-path=/path/to/steamworks-sdk
+# Option A — drop the redistributable in your project root (next to composer.json)
+#   Windows: steam_api64.dll
+#   Linux:   libsteam_api.so
+#   macOS:   libsteam_api.dylib
 
-# Alternatively, use the environment variable:
-STEAMWORKS_SDK_PATH=/path/to/steamworks-sdk php bin/sync-sdk
+# Option B — point an env var at the binary explicitly
+export STEAMWORKS_LIB_PATH=/abs/path/to/steam_api64.dll
 
-# 2. Regenerate the cdef header, PHP enums, and callback registry
-php bin/codegen
+# Option C — keep the SDK's redistributable_bin/ layout under sdk/ in your project root
+#   sdk/redistributable_bin/win64/steam_api64.dll  (Windows)
+#   sdk/redistributable_bin/linux64/libsteam_api.so  (Linux)
 ```
 
-After these two commands the `generated/` directory contains everything `SteamFFI::load()` needs.
+`SteamFFI::load()` resolves the library in this order: an explicit path argument →
+`STEAMWORKS_LIB_PATH` → auto-detection (project root, then the `sdk/` subtree above).
+
+> **Note:** `bin/sync-sdk` and `bin/codegen` are **dev-only** tools for regenerating `generated/`
+> against a new SDK release. They are excluded from the Composer tarball and consumers never run
+> them. See [SDK Sync and Codegen](#sdk-sync-and-codegen) below.
 
 ## Usage
 
@@ -122,6 +134,20 @@ $logger->pushHandler(new StreamHandler('php://stderr'));
 $client = SteamClient::create(logger: $logger);
 ```
 
+## API coverage
+
+| Steam interface | Status      | Wrapper                          |
+|-----------------|-------------|----------------------------------|
+| User            | Implemented | `DatananaCom\BeamworksPhp\Api\User` |
+| Friends         | Implemented | `DatananaCom\BeamworksPhp\Api\Friends` |
+| UserStats       | Implemented | `DatananaCom\BeamworksPhp\Api\UserStats` |
+| Apps            | Implemented | `DatananaCom\BeamworksPhp\Api\Apps` |
+| Utils           | Implemented | `DatananaCom\BeamworksPhp\Api\Utils` |
+| RemoteStorage   | Roadmap     | —                                |
+| Inventory       | Roadmap     | —                                |
+| UGC             | Roadmap     | —                                |
+| Input           | Roadmap     | —                                |
+
 ## Architecture
 
 Three layers, each building on the one below. Never skip a layer.
@@ -134,7 +160,7 @@ SteamApi\*           ← typed PHP wrappers per interface (User, Friends, UserSt
 SteamFFI             ← raw FFI::cdef handle; exposes ->call() and ->ffi() escape hatch
     │
 generated/           ← codegen output: cdef header, PHP enums, CallbackRegistry
-                        (gitignored — never commit, never hand-edit)
+                        (committed + shipped — never hand-edit; regenerate via bin/codegen)
 ```
 
 See [docs/architecture.md](docs/architecture.md) for a detailed description of each layer and the
@@ -170,7 +196,10 @@ composer ci
 
 ## SDK Sync and Codegen
 
-`generated/` is gitignored and is never committed. The two-step workflow produces it:
+The cdef header, PHP enums, and callback registry in `generated/` are **committed to the repo and
+shipped in the Composer tarball** — that is what lets the package work out of the box. The two
+commands below are **dev-only**: you run them when bumping to a new SDK release to regenerate those
+artifacts, not as part of normal consumer setup.
 
 1. `bin/sync-sdk` copies `steam_api.json` and the redistributable binaries from your local SDK
    into `generated/` and writes `generated/sdk-version.json` with the version and a SHA-256
@@ -188,7 +217,7 @@ See [docs/sdk-sync.md](docs/sdk-sync.md) for the full workflow and how to add ex
 They cover codegen, type mapping, the cdef preprocessor, and the callback registry.
 
 **Contract tests** live in `tests/Contract/`. They load a fake `libsteam_api` shim (compiled from
-`tests/fixtures/libsteam_fake.c` via `make -C tests/fixtures`) that returns deterministic values,
+`tests/Fixtures/libsteam_fake.c` via `make -C tests/Fixtures`) that returns deterministic values,
 validating that the cdef loads and that call round-trips work without a live Steam client.
 
 **Smoke test** (`php bin/steamworks-smoke 480`) requires a real Steam client with Spacewar

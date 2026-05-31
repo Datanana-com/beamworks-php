@@ -55,5 +55,5 @@ Add wrappers in this order:
 - [ ] DTO in `src/Dto/` if new return type needed
 - [ ] Method in `src/Api/{Name}.php`
 - [ ] Unit test in `tests/Unit/Api/{Name}Test.php` (mock SteamFFIInterface; no real FFI)
-- [ ] Contract test stub in `tests/Contract/` (skip gracefully if shim absent)
+- [ ] A round-trip case added to the single contract suite in `tests/Contract/` (skip gracefully if shim absent)
 - [ ] Run `composer test:unit` before committing

@@ -39,11 +39,19 @@ final class CallResultHandle
     }
 
     /**
-     * Suspend the current Fiber until this call result is resolved.
-     * Must be called from within a Fiber (e.g. inside a SteamClient::start() pump).
+     * Block until this call result is resolved, then return the result struct.
      *
-     * @throws SteamCallResultException if the call failed
-     * @throws \FiberError if called outside a Fiber
+     * If the handle is already resolved — drive the pump with SteamClient::tick()
+     * until isReady() is true — this returns immediately and may be called from
+     * anywhere. If it is NOT yet ready it suspends the current Fiber via
+     * Fiber::suspend(), so in that case it must run inside a Fiber that a scheduler
+     * resumes after the pump resolves the handle.
+     *
+     * The handle must have been registered via SteamClient::registerCallResult();
+     * an unregistered handle never resolves.
+     *
+     * @throws SteamCallResultException if the call failed or timed out
+     * @throws \FiberError if not ready and called outside a Fiber
      */
     public function await(): mixed
     {

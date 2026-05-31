@@ -7,7 +7,7 @@ applyTo: "bin/sync-sdk,.github/workflows/sdk-bump.yml"
 ## SDK location
 
 `sdk/` — gitignored; local dev copy only; never committed.
-`generated/` — gitignored; produced by pipeline; included in Composer tarballs, not git.
+`generated/` — PHP + cdef artifacts (`SteamTypes.php`, `CallbackRegistry.php`, `steam_api.cdef.h`, `sdk-version.json`) are committed to git and ship in the Composer tarball, so `composer require` works without running codegen; only `generated/bin` and `generated/steam_api.json` are gitignored; produced by pipeline; never hand-edit.
 
 ## bin/sync-sdk
 
@@ -15,7 +15,7 @@ Args: `--sdk-path=/path/to/unpacked/sdk`.
 Steps:
 1. Validate path exists + contains `public/steam/steam_api.json`
 2. Read version from `Readme.txt` via regex (e.g. `Steamworks SDK v1.64`)
-3. Write `generated/sdk-version.json`: `{"version":"1.64","updated":"2026-03-01"}`
+3. Write `generated/sdk-version.json`: `{"sdk_version":"1.64","json_sha256":"…","synced_at":"2026-03-01T00:00:00+00:00"}`
 4. Copy `public/steam/steam_api.json` → `generated/steam_api.json`
 5. Copy platform libs → `generated/bin/` (`libsteam_api.so`, `steam_api64.dll`, etc.)
 

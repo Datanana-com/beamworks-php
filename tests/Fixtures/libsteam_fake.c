@@ -176,6 +176,94 @@ uint64_t SteamAPI_ISteamUserStats_RequestUserStats(void *self, uint64_t steamIDU
     return 1ULL;
 }
 
+/* ---------------------------------------------------------- ISteamApps */
+
+uint8_t SteamAPI_ISteamApps_BIsSubscribed(void *self)
+{
+    (void)self;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamApps_BIsAppInstalled(void *self, unsigned int appID)
+{
+    (void)self;
+    (void)appID;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamApps_BIsDlcInstalled(void *self, unsigned int appID)
+{
+    (void)self;
+    (void)appID;
+    return 1;
+}
+
+int SteamAPI_ISteamApps_GetAppBuildId(void *self)
+{
+    (void)self;
+    return 123;
+}
+
+const char *SteamAPI_ISteamApps_GetCurrentGameLanguage(void *self)
+{
+    (void)self;
+    return "english";
+}
+
+uint8_t SteamAPI_ISteamApps_GetCurrentBetaName(void *self, char *pchName, int cchNameBufferSize)
+{
+    (void)self;
+    if (pchName && cchNameBufferSize > 0) {
+        strncpy(pchName, "public", (size_t)cchNameBufferSize - 1);
+        pchName[cchNameBufferSize - 1] = '\0';
+    }
+    return 1;
+}
+
+/* ---------------------------------------------------------- ISteamUtils */
+
+unsigned int SteamAPI_ISteamUtils_GetAppID(void *self)
+{
+    (void)self;
+    return 480;
+}
+
+unsigned int SteamAPI_ISteamUtils_GetServerRealTime(void *self)
+{
+    (void)self;
+    return 1700000000U;
+}
+
+unsigned int SteamAPI_ISteamUtils_GetSecondsSinceAppActive(void *self)
+{
+    (void)self;
+    return 3600;
+}
+
+uint8_t SteamAPI_ISteamUtils_IsOverlayEnabled(void *self)
+{
+    (void)self;
+    return 1;
+}
+
+unsigned char SteamAPI_ISteamUtils_GetCurrentBatteryPower(void *self)
+{
+    (void)self;
+    return 100;
+}
+
+const char *SteamAPI_ISteamUtils_GetIPCountry(void *self)
+{
+    (void)self;
+    return "US";
+}
+
+const char *SteamAPI_ISteamUtils_GetSteamUILanguage(void *self)
+{
+    (void)self;
+    return "english";
+}
+
 /* ----------------------------------------------------------- Accessor stubs (all interfaces) */
 
 void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }

@@ -1,12 +1,19 @@
 # Plan: beamworks-php — PHP FFI bindings for Steamworks SDK
 
+> **HISTORICAL — superseded.** This is the original planning doc. The project has
+> since shipped past most of these phases and several decisions changed. For the
+> current state, read `CLAUDE.md`, `AGENTS.md`, and `.github/copilot-instructions.md`
+> first — they are authoritative; this file is kept for context only. Load-bearing
+> facts below have been reconciled to actual code state where they would otherwise
+> mislead, but the phase narrative is not a description of the present.
+
 ## TL;DR
 Build an open-source PHP library (`beamworks-php`) that wraps Valve's flat C API via PHP FFI.
 Use Valve's own `steam_api.json` (shipped in the SDK) as the single source of truth — it fully
 describes flat methods, callback structs, enums, and typedefs. Codegen does 95% of the work;
 manual curation only handles a few known edge cases. Keep the SDK itself out of the repo
-(licensing), ship a sync script that pulls a local SDK and emits cleaned artifacts into a
-gitignored `generated/` folder. Ship a thin OO facade on top for ergonomics.
+(licensing), ship a sync script that pulls a local SDK and emits cleaned artifacts into the
+`generated/` folder. Ship a thin OO facade on top for ergonomics.
 
 ## Recommended architecture
 
@@ -23,7 +30,7 @@ Dev dependencies locked before Phase 1 begins:
 |---|---|---|
 | `pestphp/pest ^3` | Unit + contract test runner | `tests/Pest.php`, suites in `composer.json` |
 | `laravel/pint ^1` | Code style (PHP-CS-Fixer wrapper) | `pint.json` — preset: laravel, strict_types, alpha imports |
-| `larastan/larastan ^2` | Static analysis (PHPStan wrapper) | `phpstan.neon` — level 8, src/ only, parallel |
+| `phpstan/phpstan ^2.1` | Static analysis | `phpstan.neon` — level 8, src/ only, parallel |
 
 Run commands:
 - `composer test` — full suite
@@ -33,7 +40,7 @@ Run commands:
 - `composer analyse` — PHPStan static analysis
 - `composer ci` — lint:check + analyse + test (full CI gate)
 
-> Note: `larastan/larastan` pulls `laravel/framework` as a transitive dep. Acceptable for dev-only; does not affect library consumers.
+> Note: actual dev dep is `phpstan/phpstan ^2.1` (no Laravel/larastan transitive deps). The original larastan plan was dropped.
 
 ## Phases
 
@@ -41,13 +48,13 @@ Run commands:
 
 *Goal: reproducible, SDK-version-aware codegen inputs.*
 
-1. Create repo `steamworks-php` (Composer package, PSR-4 `Datanana\SteamworksPhp\`).
+1. Create repo `beamworks-php` (Composer package, PSR-4 `DatananaCom\BeamworksPhp\`).
 2. `bin/sync-sdk` PHP script — args: `--sdk-path=/path/to/sdk` (or env `STEAMWORKS_SDK_PATH`).
    - Validates the path contains `public/steam/steam_api.json` + `steam_api_flat.h` + `redistributable_bin/`.
    - Reads SDK version from `Readme.txt` (regex) and writes `generated/sdk-version.json` (version, hash of json, timestamp).
    - Copies `steam_api.json` → `generated/steam_api.json` (canonical input for codegen).
    - Copies redistributable binaries (`steam_api64.dll`, `libsteam_api.so`, `libsteam_api.dylib`) → `generated/bin/` so FFI can load them without hunting for Steam install path.
-3. `generated/` is **gitignored**. `.sdk-cache/` (optional local SDK extraction dir) also gitignored.
+3. `generated/` PHP + cdef artifacts are **committed to git and ship in the Composer tarball** (only `generated/bin` and `generated/steam_api.json` are gitignored). `.sdk-cache/` (optional local SDK extraction dir) is gitignored.
 4. Ship SDK-sync GitHub Action (manual trigger) that:
    - Downloads SDK from partner URL using a secret (`STEAMWORKS_PARTNER_COOKIE`) — workflow runs only on maintainer fork, never forks.
    - Runs `bin/sync-sdk` + `bin/codegen` (phase 2).
@@ -78,7 +85,7 @@ Run commands:
 
 *Goal: load the DLL, hold the FFI handle, expose raw flat calls.*
 
-1. `Datanana\SteamworksPhp\Ffi\SteamFFI` — singleton-ish wrapper. `::load(string $cdefPath = null, string $libPath = null)`.
+1. `DatananaCom\BeamworksPhp\Ffi\SteamFFI` — singleton-ish wrapper. `::load(string $cdefPath = null, string $libPath = null)`.
 2. Resolves `libPath` in order: explicit arg → `STEAMWORKS_LIB_PATH` env → `generated/bin/` for current OS → error.
 3. Uses `FFI::load()` against a **preprocessed** header (strip `#include`, `#pragma`, `#define`, `//` and `/* */` comments in a tiny preprocessor class — cdef is strict). Preprocessor ships as `src/Ffi/CdefPreprocessor.php`, covered by unit tests.
 4. Exposes `->call(string $fn, mixed ...$args)` and `->ffi()` escape hatch.
@@ -109,8 +116,8 @@ Run commands:
 3. `SteamClient::tick()` — explicit drain for Octane/daemon users who own their loop (`start()` is optional).
 4. `SteamClient::stop()` — cancels the Fiber cleanly.
 5. **CallResult** (`SteamAPICall_t`): returns a `CallResultHandle` with `await()` (Fiber-suspending) and `isReady()`. Resolved inside the same pump when the matching callback id + call id arrives.
-6. **PSR-14 dispatcher** is injected via constructor (`EventDispatcherInterface`). If none provided, instantiate bundled `Datanana\SteamworksPhp\Events\SimpleDispatcher` (a no-deps PSR-14 implementation).
-7. Event class per callback struct: `Datanana\SteamworksPhp\Events\Inventory\InventoryResultReady`, etc. — codegen emits these in phase 2 alongside `CallbackRegistry`.
+6. **PSR-14 dispatcher** is injected via constructor (`EventDispatcherInterface`). If none provided, instantiate bundled `DatananaCom\BeamworksPhp\Events\SteamEventDispatcher` (a no-deps PSR-14 implementation).
+7. Callbacks surface as a **single** `DatananaCom\BeamworksPhp\Events\SteamCallbackEvent` carrying a `SteamCallbackId` enum value — there is **no** event class per callback struct. Codegen emits only three files (`steam_api.cdef.h`, `SteamTypes.php`, `CallbackRegistry.php`); the registry maps `callbackId → struct name` for the pump.
 8. Listener registration uses the user's dispatcher (or the bundled one exposes `addListener(string $eventClass, callable $listener)`).
 
 ### Phase 6 — Mid-level typed API
@@ -132,13 +139,13 @@ Each wrapper lives in `src/Api/{Name}.php`, fully typed, returns DTOs from `src/
 ### Phase 7 — Testing & mocking
 
 1. Unit tests (Pest/PHPUnit) for codegen, preprocessor, type map, callback registry — no FFI required.
-2. Contract tests: spin up a fake `libsteam_api` shim (tiny C file compiled to `.so`/`.dll` in CI) returning deterministic values. `tests/fixtures/libsteam_fake.c` + `Makefile`. Validates FFI cdef actually loads + basic calls dispatch correctly without a Steam runtime.
+2. Contract tests: spin up a fake `libsteam_api` shim (tiny C file compiled to `.so`/`.dll` in CI) returning deterministic values. `tests/Fixtures/libsteam_fake.c` + `Makefile`. Validates FFI cdef actually loads + basic calls dispatch correctly without a Steam runtime.
 3. Integration smoke test: CLI command `bin/steamworks-smoke` that does `init → getPersonaName → tick → shutdown`. Runs locally against a real Steam client with `STEAMWORKS_APP_ID=480` (Spacewar). Not in CI.
 4. Document the "Spacewar dev appid" workflow in README.
 
 ### Phase 8 — Packaging & distribution
 
-1. `composer.json`: PHP `^8.3`, `ext-ffi`, suggests `nativephp/electron`.
+1. `composer.json`: PHP `^8.5`, `ext-ffi`, suggests `nativephp/electron`.
 2. Publish `1.0.0-alpha` to Packagist once phases 1–6 pass with real Steam smoke test.
 3. Release artifact includes pre-generated `generated/steam_api.cdef.h` + `generated/Callback*.php` + `generated/bin/steam_api64.*` — Composer installers get a working library without needing partner SDK access.
 4. Version scheme: `LIB_MAJOR.LIB_MINOR.PATCH` with metadata `+sdk<version>` (e.g. `0.3.1+sdk1.62`).
@@ -161,9 +168,9 @@ Repo root:
 - `CODEOWNERS` — `/src/Codegen/ @<maintainer>`, `/generated/ @<maintainer>` so PRs touching generated output require explicit review.
 
 `.github/` layout:
-- `copilot-instructions.md` — stack summary (PHP 8.3, FFI, PSR-14), four-layer model (FFI → Api → Client → Events), golden rules:
+- `copilot-instructions.md` — stack summary (PHP 8.5, FFI, PSR-14), four-layer model (FFI → Api → Client → Events), golden rules:
   1. Never call FFI directly from userland — always through `SteamApi\*` wrappers.
-  2. Never commit anything under `generated/` (gitignored) or `.sdk-cache/`.
+  2. Never hand-edit anything under `generated/` (PHP + cdef artifacts are committed + shipped; only `generated/bin` and `generated/steam_api.json` are gitignored) or `.sdk-cache/`.
   3. Every new flat function binding needs: DTO, Api method, unit test, and fake-shim contract test.
   4. Callbacks are events — no polling loops in userland; subscribe via PSR-14.
   5. No Steam Web API calls in this library (out of scope).
@@ -178,7 +185,7 @@ Repo root:
   - `/new-interface` — scaffolds a new `src/Api/{Name}.php` + DTOs + tests for a given interface name.
   - `/add-callback` — adds an event class + registers in `CallbackRegistry` overrides.
   - `/bump-sdk` — runs sync-sdk + codegen locally and summarizes the diff.
-  - `/fake-shim-add` — appends a stub to `tests/fixtures/libsteam_fake.c` for a new flat function.
+  - `/fake-shim-add` — appends a stub to `tests/Fixtures/libsteam_fake.c` for a new flat function.
 - `agents/` (custom modes, optional):
   - `binding-scaffolder.agent.md` — specialised for phase 6 interface additions; restricted toolset (read/write src/Api, src/Dto, tests/).
   - `sdk-bumper.agent.md` — specialised for phase 1 SDK syncs; can touch `bin/`, `.github/workflows/`, and invoke `sync-sdk`.
@@ -204,7 +211,7 @@ Issue/PR templates:
 - Flat API coverage for the 7 interfaces above.
 - Callback + CallResult handling via manual dispatch.
 - Linux + Windows x64. macOS best-effort.
-- Automated SDK bump workflow via gitignored `generated/`.
+- Automated SDK bump workflow via committed `generated/` artifacts (only `generated/bin` and `generated/steam_api.json` are gitignored).
 
 ## Scope — excluded
 
@@ -226,7 +233,7 @@ Issue/PR templates:
 
 1. `composer test` — unit tests for codegen, preprocessor, type map pass.
 2. `php bin/sync-sdk --sdk-path=...` then `php bin/codegen` — regenerates artifacts deterministically (hash stable across runs).
-3. `make -C tests/fixtures` + contract tests — FFI loads fake shim, cdef parses, calls round-trip.
+3. `make -C tests/Fixtures` + contract tests — FFI loads fake shim, cdef parses, calls round-trip.
 4. `php bin/steamworks-smoke 480` with Spacewar running — returns non-empty persona name, achievement set succeeds, shutdown clean (exit 0).
 5. `SDK bump` GH Action against a new SDK version — produces PR with generated diff only, CI green on the PR.
 6. Composer install in a fresh NativePHP project, wire up pump inside Electron main process, fire a test callback — end-to-end proof.
@@ -235,7 +242,7 @@ Issue/PR templates:
 
 1. **Repo:** Datanana org, **private until v1**, open-source on first stable tag.
 2. **SDK binaries:** ship `generated/bin/steam_api64.dll` + `libsteam_api.so` in Composer tarball (Valve permits redistribution of redistributable binaries).
-3. **Pump loop:** **Fiber-based background pump from 1.0**. `SteamClient::start(intervalMs: 16)` spawns a Fiber that calls `SteamAPI_RunCallbacks` + `ManualDispatch_GetNextCallback` on an interval. User can still opt into manual `tick()` for Octane/daemon loops. Drop the "sync-only 1.0 / Fiber 1.1" split.
+3. **Pump loop:** **Fiber-based background pump from 1.0**. `SteamClient::start(intervalMs: 16)` spawns a Fiber that drives **manual dispatch** (`SteamAPI_ManualDispatch_RunFrame` → drain `GetNextCallback` → `FreeLastCallback`) on an interval. **Never `SteamAPI_RunCallbacks`** — the non-C++ path does not use it (see `callbacks.instructions.md`). User can still opt into manual `tick()` for Octane/daemon loops. Drop the "sync-only 1.0 / Fiber 1.1" split.
 4. **Callback style:** **PSR-14 dispatcher is the primary API** (`Psr\EventDispatcher\EventDispatcherInterface`). No parallel `on()` method — callbacks are plain PHP event objects dispatched via the injected PSR-14 dispatcher. Ship a bundled minimal dispatcher (`SteamEventDispatcher`) as the default when none is injected so the library works out of the box without extra deps.
 5. **banana-game:** no integration intent. Side project only. Interface priority becomes **generic reference-game order** instead of banana-game-driven:
    - `User` + `Friends` (identity / display)

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
 use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
@@ -198,5 +200,46 @@ describe('SteamClient pump (Fiber)', function () {
         $client->start(); // new fiber after stop
 
         expect($calls['SteamAPI_GetHSteamPipe'] ?? 0)->toBe(2);
+    });
+});
+
+describe('SteamClient::registerCallResult()', function () {
+    it('returns the same handle it was given', function () {
+        $client = makeClient();
+        $handle = new CallResultHandle(12345, 1101);
+
+        expect($client->registerCallResult($handle))->toBe($handle);
+    });
+
+    it('rejects all pending handles on stop() so awaiters do not deadlock', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+
+        $handle = new CallResultHandle(12345, 1101);
+        $client->registerCallResult($handle);
+
+        expect($handle->isReady())->toBeFalse();
+
+        $client->start();
+        $client->stop();
+
+        expect($handle->isReady())->toBeTrue();
+    });
+
+    it('rejects a handle whose client-side timeout has elapsed on the next drain', function () {
+        $client = makeClient(['SteamAPI_InitFlat' => 0]);
+        $client->init(480);
+
+        $handle = new CallResultHandle(12345, 1101);
+        // Zero timeout → deadline is now → swept on the first drain frame.
+        $client->registerCallResult($handle, timeoutMs: 0);
+
+        $client->start(); // first drain runs the timeout sweep
+
+        expect($handle->isReady())->toBeTrue();
+
+        $fiber = new Fiber(fn () => $handle->await());
+        expect(fn () => $fiber->start())
+            ->toThrow(SteamCallResultException::class, 'CallResult failed: timeout');
     });
 });

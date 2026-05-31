@@ -56,6 +56,15 @@ describe('CallResultHandle', function () {
         expect($handle->expectedCallbackId)->toBe(303);
     });
 
+    it('accepts a float callId (uint64 SteamAPICall_t above PHP_INT_MAX)', function () {
+        // SteamAPICall_t is uint64; values past PHP_INT_MAX arrive as float and
+        // must round-trip unchanged so the pump's string key stays stable.
+        $raw = 9.2233720368548e18;
+        $handle = new CallResultHandle($raw, 1101);
+        expect($handle->callId)->toBe($raw)
+            ->and((string) $handle->callId)->toBe((string) $raw);
+    });
+
     it('await() suspends until resolved when handle is not yet ready', function () {
         $handle = new CallResultHandle(1, 1);
 

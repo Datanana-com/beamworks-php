@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
 
@@ -299,5 +301,189 @@ describe('SteamClient callback pump — PSR-14 dispatch', function () {
 
         expect($runFrameHits)->toBe(1);
         expect($freeHits)->toBe(2);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// CallResult resolution (SteamAPICallCompleted_t / id 703)
+// ---------------------------------------------------------------------------
+
+/**
+ * Build an FFI mock that emits exactly one SteamAPICallCompleted_t (id 703)
+ * envelope, then resolves it via GetAPICallResult.
+ *
+ * $cfg fields:
+ *  - asyncCall:  SteamAPICall_t carried in the envelope (matched against handles)
+ *  - realCb:     m_iCallback inside the envelope (e.g. 1101 UserStatsReceived_t)
+ *  - cub:        m_cubParam (result struct size)
+ *  - getOk:      what GetAPICallResult returns (1 success / 0 failure)
+ *  - failed:     what GetAPICallResult writes to pbFailed (0 ok / 1 IOFailure)
+ */
+function makeCallResultPumpFfi(object $cfg): SteamFFIInterface
+{
+    return new class($cfg) implements SteamFFIInterface
+    {
+        public function __construct(private readonly object $cfg) {}
+
+        public function call(string $fn, mixed ...$args): mixed
+        {
+            return match ($fn) {
+                'SteamAPI_GetHSteamPipe' => 1,
+                'SteamAPI_ManualDispatch_GetNextCallback' => $this->fillNext($args),
+                'SteamAPI_ManualDispatch_GetAPICallResult' => $this->cfg->getOk,
+                default => 0,
+            };
+        }
+
+        /** Emit one 703 envelope, then drain. */
+        private function fillNext(array $args): int
+        {
+            if (! empty($this->cfg->drained)) {
+                return 0;
+            }
+            $this->cfg->drained = true;
+
+            $msg = $args[1];
+            if (is_object($msg)) {
+                $msg->m_iCallback = 703;
+                $msg->m_pubParam = 'envelope-ptr'; // opaque; cast() ignores it
+            }
+
+            return 1;
+        }
+
+        public function ffi(): object
+        {
+            // The pump casts m_pubParam to SteamAPICallCompleted_t*; hand back a
+            // stub carrying the envelope fields the pump reads.
+            $cfg = $this->cfg;
+
+            return new class($cfg)
+            {
+                public function __construct(private readonly object $cfg) {}
+
+                public function cast(string $type, mixed $ptr): object
+                {
+                    return (object) [
+                        'm_hAsyncCall' => $this->cfg->asyncCall,
+                        'm_iCallback' => $this->cfg->realCb,
+                        'm_cubParam' => $this->cfg->cub,
+                    ];
+                }
+            };
+        }
+
+        public function newCdata(string $type): mixed
+        {
+            // uint8_t is the pbFailed flag; seed it with the configured value.
+            if ($type === 'uint8_t') {
+                return (object) ['cdata' => $this->cfg->failed];
+            }
+
+            $obj = new stdClass;
+            $obj->m_iCallback = 0;
+
+            return $obj;
+        }
+
+        public function addr(mixed $cdata): mixed
+        {
+            return $cdata;
+        }
+
+        public function toString(mixed $cdata): string
+        {
+            return '';
+        }
+    };
+}
+
+describe('SteamClient callback pump — CallResult resolution', function () {
+    it('resolves the matching handle on a 703 envelope and removes it', function () {
+        $cfg = (object) [
+            'asyncCall' => 12345,
+            'realCb' => 1101,
+            'cub' => 24,
+            'getOk' => 1,
+            'failed' => 0,
+            'drained' => false,
+        ];
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher);
+
+        $handle = new CallResultHandle(12345, 1101);
+        $client->registerCallResult($handle);
+
+        $client->start(); // first drain consumes the 703 envelope
+
+        expect($handle->isReady())->toBeTrue();
+
+        // Already resolved (not rejected) → await() returns without throwing.
+        $fiber = new Fiber(fn () => $handle->await());
+        $fiber->start();
+        expect($fiber->isTerminated())->toBeTrue();
+    });
+
+    it('does NOT cross-resolve a concurrent handle of the same callback type', function () {
+        $cfg = (object) [
+            'asyncCall' => 12345, // only this call completes
+            'realCb' => 1101,
+            'cub' => 24,
+            'getOk' => 1,
+            'failed' => 0,
+            'drained' => false,
+        ];
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher);
+
+        $matching = new CallResultHandle(12345, 1101);
+        $other = new CallResultHandle(67890, 1101); // same type, different SteamAPICall_t
+        $client->registerCallResult($matching);
+        $client->registerCallResult($other);
+
+        $client->start();
+
+        expect($matching->isReady())->toBeTrue()
+            ->and($other->isReady())->toBeFalse();
+    });
+
+    it('rejects the handle with IOFailure when pbFailed is set', function () {
+        $cfg = (object) [
+            'asyncCall' => 12345,
+            'realCb' => 1101,
+            'cub' => 24,
+            'getOk' => 1,
+            'failed' => 1, // Steam backend signalled failure
+            'drained' => false,
+        ];
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher);
+
+        $handle = new CallResultHandle(12345, 1101);
+        $client->registerCallResult($handle);
+
+        $client->start();
+
+        expect($handle->isReady())->toBeTrue();
+
+        $fiber = new Fiber(fn () => $handle->await());
+        expect(fn () => $fiber->start())
+            ->toThrow(SteamCallResultException::class, 'IOFailure');
+    });
+
+    it('ignores a 703 envelope whose SteamAPICall_t was never registered', function () {
+        $cfg = (object) [
+            'asyncCall' => 99999, // no handle registered for this id
+            'realCb' => 1101,
+            'cub' => 24,
+            'getOk' => 1,
+            'failed' => 0,
+            'drained' => false,
+        ];
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher);
+
+        $handle = new CallResultHandle(12345, 1101);
+        $client->registerCallResult($handle);
+
+        $client->start(); // 703 for 99999 — must not touch our handle
+
+        expect($handle->isReady())->toBeFalse();
     });
 });

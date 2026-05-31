@@ -3,6 +3,19 @@
     "description": "PHP your way into gaming.",
     "type": "library",
     "license": "GPL-3.0-or-later",
+    "keywords": [
+        "steam",
+        "steamworks",
+        "ffi",
+        "gamedev",
+        "valve",
+        "steam-api"
+    ],
+    "homepage": "https://github.com/datanana-com/beamworks-php",
+    "support": {
+        "issues": "https://github.com/datanana-com/beamworks-php/issues",
+        "source": "https://github.com/datanana-com/beamworks-php"
+    },
     "require": {
         "php": "^8.5",
         "ext-ffi": "*",
@@ -18,7 +31,10 @@
         "psr-4": {
             "DatananaCom\\BeamworksPhp\\": "src/",
             "DatananaCom\\BeamworksPhp\\Generated\\": "generated/"
-        }
+        },
+        "classmap": [
+            "generated/"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

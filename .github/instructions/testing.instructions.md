@@ -23,12 +23,13 @@ Covers: codegen logic, TypeMap, Overrides, CdefPreprocessor, Api methods, DTO fa
 
 ## Contract tests (`tests/Contract/`)
 
-Require: `generated/steam_api.cdef.h` + compiled fake shim (`tests/fixtures/libsteam_fake.so`).
+Require: `generated/steam_api.cdef.h` + compiled fake shim (`tests/Fixtures/libsteam_api_fake.so`
+on Linux, `tests/Fixtures/steam_api_fake.dll` on Windows).
 Skip gracefully when absent:
 
 ```php
-if (!file_exists('tests/fixtures/libsteam_fake.so')) {
-    test()->skip('fake shim not compiled — run: make -C tests/fixtures');
+if (!file_exists('tests/Fixtures/libsteam_api_fake.so')) {
+    test()->skip('fake shim not compiled — run: make -C tests/Fixtures');
 }
 ```
 
@@ -36,9 +37,10 @@ Validate: cdef loads without error, accessor calls return non-null pointer, meth
 
 ## Fake shim
 
-`tests/fixtures/libsteam_fake.c` — minimal stub implementations returning hardcoded values.
-`tests/fixtures/Makefile` — compiles to `libsteam_fake.so` / `libsteam_fake.dll`.
-Compile: `make -C tests/fixtures`. Required before running contract suite.
+`tests/Fixtures/libsteam_fake.c` — minimal stub implementations returning hardcoded values.
+`tests/Fixtures/Makefile` — compiles to `libsteam_api_fake.so` (Linux) / `libsteam_api_fake.dylib`
+(macOS) / `steam_api_fake.dll` (Windows).
+Compile: `make -C tests/Fixtures`. Required before running contract suite.
 
 ## Smoke test
 

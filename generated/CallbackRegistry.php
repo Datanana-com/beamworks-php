@@ -1,5 +1,4 @@
 <?php
-
 /* AUTO-GENERATED — do not edit. Run bin/codegen to regenerate. */
 declare(strict_types=1);
 

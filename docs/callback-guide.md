@@ -35,7 +35,8 @@ call it yourself.
 1. `SteamAPI_ManualDispatch_RunFrame` — tell the Steam client to queue any pending callbacks.
 2. Loop `SteamAPI_ManualDispatch_GetNextCallback` until the queue is empty.  For each callback:
    - Read `m_iCallback` (the callback ID integer).
-   - Check whether any pending `CallResultHandle` is waiting for this ID and resolve it.
+   - If it is a completed CallResult (`SteamAPICallCompleted_t`, id `703`), match it to a
+     registered `CallResultHandle` by its `SteamAPICall_t` and resolve that handle.
    - Look up the struct name in `CallbackRegistry` (e.g. `1101 → 'UserStatsReceived_t'`).
    - Construct a `SteamCallbackEvent` and dispatch it via the PSR-14 dispatcher.
    - Call `SteamAPI_ManualDispatch_FreeLastCallback` to release the buffer.
@@ -107,41 +108,34 @@ $dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent
 
 ---
 
-## Listening for stats loaded
+## Loading another user's stats
 
-`UserStats::requestUserStats()` is asynchronous — it returns a `CallResultHandle` and the actual
-stats are only available after the `UserStatsReceived_t` callback fires.
+`UserStats::requestUserStats()` is asynchronous. It returns a `CallResultHandle` that the running
+`SteamClient` must register; the result is delivered as a one-shot **CallResult** (not a broadcast
+event), so drive the pump until the handle is ready rather than listening for a callback ID.
 
 ```php
 use DatananaCom\BeamworksPhp\Api\UserStats;
-use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
-use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\SteamClient;
 
-$dispatcher = new SteamEventDispatcher();
-$dispatcher->addListener(SteamCallbackEvent::class, function (SteamCallbackEvent $event) use ($ffi): void {
-    if ($event->callbackId !== 1101) {
-        return;
-    }
-
-    // Stats are now available — read them
-    $stats = new UserStats($ffi);
-    $wins = $stats->getStatInt('NumWins');
-    echo "Wins: {$wins}\n";
-});
-
-$client = SteamClient::create($dispatcher);
+$client = SteamClient::create();
 $client->init(480);
 
 $stats = new UserStats($ffi);
-$handle = $stats->requestUserStats($steamId); // kick off the async request
+
+// requestUserStats() is a CallResult: register the returned handle so the pump can
+// resolve it (registerCallResult() returns the same handle), then drive tick().
+$handle = $client->registerCallResult($stats->requestUserStats($steamId));
 
 $client->start();
-
-while (true) {
+while (! $handle->isReady()) {
     $client->tick();
     usleep(16_000);
 }
+
+$handle->await(); // throws on failure/timeout; returns the raw UserStatsReceived_t buffer
+$wins = $stats->getStatInt('NumWins'); // stats are now cached client-side
+echo "Wins: {$wins}\n";
 ```
 
 ---
@@ -149,31 +143,35 @@ while (true) {
 ## `CallResultHandle` and `await()`
 
 Some Steam calls return a `SteamAPICall_t` handle that resolves to a result struct later. These
-are wrapped as `CallResultHandle`:
+are wrapped as `CallResultHandle`. **Register the handle with the client** or it never resolves:
 
 ```php
-$handle = $stats->requestUserStats($steamId);
+$handle = $client->registerCallResult($stats->requestUserStats($steamId));
 // $handle->isReady() === false immediately after the call
 
-// Later, once the pump has delivered the callback:
+// Drive the pump until the result arrives:
+while (! $handle->isReady()) {
+    $client->tick();
+    usleep(16_000);
+}
 // $handle->isReady() === true
+
+$result = $handle->await(); // ready now → returns the raw result buffer
 ```
 
-If you are writing code that runs **inside a Fiber** (e.g. a coroutine in your own game loop),
-you can use `await()` to suspend until the result is ready:
+Once the handle is ready, `await()` returns immediately and can be called from anywhere. If you
+call `await()` **before** it is ready, it suspends the current Fiber via `Fiber::suspend()`, so in
+that case it must run inside a Fiber that a scheduler resumes after the pump resolves the handle.
 
-```php
-// Must be called from within a Fiber
-$result = $handle->await(); // suspends this Fiber; resumes when the callback fires
-```
+`await()` throws a `SteamCallResultException` if the call failed or timed out, and a `\FiberError`
+if it is not yet ready and called outside a Fiber.
 
-`await()` throws a `\RuntimeException` if the call result arrives with a failure flag, and a
-`\FiberError` if called outside a Fiber context.
-
-> **Note:** `await()` works because the pump Fiber and your code Fiber share the same thread.
-> When your Fiber suspends via `await()`, the pump Fiber can run and eventually resolve the handle,
-> at which point `await()` wakes back up. This only works if both Fibers are driven by the same
-> scheduler (e.g. the `tick()` loop).
+> **Note:** the simplest, most portable pattern is the poll-until-ready loop above
+> (`tick()` until `isReady()`, then `await()`). The bare in-Fiber `await()` only wakes up if your
+> code Fiber and the pump are driven by the same external scheduler; if you are unsure, prefer the
+> explicit drive loop. A **registered** handle whose call never completes is rejected after the
+> client-side timeout (default 30s), so `await()` will not hang. An **unregistered** handle is never
+> tracked and never resolves — always register before awaiting.
 
 ---
 
