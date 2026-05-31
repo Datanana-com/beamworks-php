@@ -48,7 +48,9 @@ final class Apps
     public function getCurrentBetaName(): ?string
     {
         $buffer = $this->ffi->newCdata('char[256]');
-        $ok = $this->ffi->call('SteamAPI_ISteamApps_GetCurrentBetaName', $this->self, $this->ffi->addr($buffer), 256);
+        // addr($buffer) yields char(*)[256]; the flat fn expects char*, so take
+        // the address of the first element to decay the array to a char pointer.
+        $ok = $this->ffi->call('SteamAPI_ISteamApps_GetCurrentBetaName', $this->self, $this->ffi->addr($buffer[0]), 256);
         if ($ok === 0) {
             return null;
         }
