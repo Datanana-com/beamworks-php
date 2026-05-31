@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace DatananaCom\BeamworksPhp;
 
+use DatananaCom\BeamworksPhp\Api\Apps;
+use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\User;
+use DatananaCom\BeamworksPhp\Api\UserStats;
+use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackEvent;
 use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
+use DatananaCom\BeamworksPhp\Exception\SteamException;
 use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
@@ -39,6 +45,18 @@ final class SteamClient
 
     /** @var array<int|string, float> key = stringified SteamAPICall_t, value = monotonic deadline (seconds) */
     private array $callResultDeadlines = [];
+
+    // Lazily built API wrappers, vended by the accessors below. Cleared on
+    // shutdown() so a re-init rebuilds them against fresh interface pointers.
+    private ?User $user = null;
+
+    private ?Friends $friends = null;
+
+    private ?UserStats $userStats = null;
+
+    private ?Apps $apps = null;
+
+    private ?Utils $utils = null;
 
     public function __construct(
         private readonly SteamFFIInterface $ffi,
@@ -116,6 +134,14 @@ final class SteamClient
         $this->stop();
         $this->ffi->call('SteamAPI_Shutdown');
         $this->initialized = false;
+
+        // Drop cached wrappers; their interface pointers are stale after shutdown.
+        $this->user = null;
+        $this->friends = null;
+        $this->userStats = null;
+        $this->apps = null;
+        $this->utils = null;
+
         $this->logger->info('Steam shutdown');
     }
 
@@ -196,6 +222,76 @@ final class SteamClient
     public function isInitialized(): bool
     {
         return $this->initialized;
+    }
+
+    /**
+     * Typed wrapper for the Steam User interface (identity, login, auth tickets).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function user(): User
+    {
+        $this->assertReady('user()');
+
+        return $this->user ??= new User($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Friends interface (persona names, friend list).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function friends(): Friends
+    {
+        $this->assertReady('friends()');
+
+        return $this->friends ??= new Friends($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam UserStats interface (stats, achievements).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function stats(): UserStats
+    {
+        $this->assertReady('stats()');
+
+        return $this->userStats ??= new UserStats($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Apps interface (DLC, ownership, language).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function apps(): Apps
+    {
+        $this->assertReady('apps()');
+
+        return $this->apps ??= new Apps($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Utils interface (overlay, app id, country).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function utils(): Utils
+    {
+        $this->assertReady('utils()');
+
+        return $this->utils ??= new Utils($this->ffi);
+    }
+
+    /**
+     * Guard: the interface accessors a wrapper calls in its constructor return
+     * valid pointers only after SteamAPI_Init has run.
+     *
+     * @throws SteamException if init() has not been called
+     */
+    private function assertReady(string $what): void
+    {
+        if (! $this->initialized) {
+            throw new SteamException(
+                "Call init() before accessing {$what} — Steam interfaces are unavailable until the API is initialized.",
+            );
+        }
     }
 
     /**
