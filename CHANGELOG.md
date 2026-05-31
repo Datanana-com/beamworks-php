@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-05-31
+
+Initial release.
+
 ### Added
 
 - `Apps` API wrapper (DLC, ownership, install dir, build/language queries).
@@ -20,10 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README setup instructions.
 - Coverage gate enforcement in CI.
 - Stale agent docs.
-
-## [1.0.0]
-
-Initial release. To be dated at tag time.
 
 [Unreleased]: https://github.com/datanana-com/beamworks-php/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/datanana-com/beamworks-php/releases/tag/v1.0.0
