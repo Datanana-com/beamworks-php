@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * Prerequisites:
  *   1. Run bin/codegen   → generates generated/steam_api.cdef.h
- *   2. Run make -C tests/fixtures  → compiles fake shim
+ *   2. Run make -C tests/Fixtures  → compiles fake shim
  *
  * Both prerequisites are checked at runtime; missing either skips the suite.
  */
@@ -87,7 +87,7 @@ CDEF;
 beforeEach(function (): void {
     SteamFFI::reset();
 
-    $fixturesDir = dirname(__DIR__).'/fixtures';
+    $fixturesDir = dirname(__DIR__).'/Fixtures';
     $candidates = [
         $fixturesDir.'/libsteam_api_fake.so',
         $fixturesDir.'/libsteam_api_fake.dylib',
@@ -103,7 +103,7 @@ beforeEach(function (): void {
     }
 
     if ($libPath === null) {
-        test()->markTestSkipped('Fake shim not compiled — run: make -C tests/fixtures');
+        test()->markTestSkipped('Fake shim not compiled — run: make -C tests/Fixtures');
     }
 
     $ffi = FFI::cdef(contractCdef(), $libPath);
