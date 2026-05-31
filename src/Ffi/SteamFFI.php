@@ -51,7 +51,10 @@ final class SteamFFI implements SteamFFIInterface
         }
 
         if (! file_exists($cdefPath)) {
-            throw new SteamCdefException("cdef header not found at: {$cdefPath}. Run bin/codegen first.");
+            throw new SteamCdefException(
+                "cdef header not found at: {$cdefPath}. This file ships with the package — "
+                .'reinstall via Composer, or run bin/codegen if developing beamworks-php from source.',
+            );
         }
 
         $libPath = self::resolveLibPath($libPath, $projectRoot, $logger);
@@ -137,7 +140,9 @@ final class SteamFFI implements SteamFFIInterface
         if ($libPath !== null) {
             if (! file_exists($libPath)) {
                 throw new SteamLibraryNotFoundException(
-                    "Steam library not found at: {$libPath}. Check the path or run bin/sync-sdk.",
+                    "Steam library not found at: {$libPath}. Check the path, or drop the redistributable "
+                    .'(steam_api64.dll on Windows, libsteam_api.so on Linux) next to your composer.json '
+                    .'or point STEAMWORKS_LIB_PATH at it.',
                 );
             }
 
@@ -156,8 +161,8 @@ final class SteamFFI implements SteamFFIInterface
         $detected = self::detectLibPath($projectRoot);
         if ($detected === null) {
             throw new SteamLibraryNotFoundException(
-                'Steam library not found. Options: drop steam_api64.dll in your project root, '.
-                'set STEAMWORKS_LIB_PATH env var, or run bin/sync-sdk.',
+                'Steam library not found. Drop the redistributable in your project root '.
+                '(steam_api64.dll on Windows, libsteam_api.so on Linux), or set the STEAMWORKS_LIB_PATH env var.',
             );
         }
 
