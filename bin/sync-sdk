@@ -57,6 +57,12 @@ if (file_exists($readmePath)) {
 
 echo "SDK version: {$version}\n";
 
+// Export for GitHub Actions (consumed by the sdk-bump workflow's Create-PR step).
+$githubEnv = getenv('GITHUB_ENV');
+if ($githubEnv !== false && $githubEnv !== '') {
+    file_put_contents($githubEnv, "SDK_VERSION={$version}\n", FILE_APPEND);
+}
+
 // --- prepare generated/ ---
 $generatedDir = $root . '/generated';
 $generatedBinDir = $generatedDir . '/bin';
@@ -88,6 +94,21 @@ if (!copy($jsonSource, $generatedDir . '/steam_api.json')) {
     exit(1);
 }
 echo "Written: generated/steam_api.json\n";
+
+// --- refresh resources/steam_api.json (codegen's committed source of truth) ---
+// codegen resolves resources/steam_api.json first, so this is what regenerates the
+// bindings on the next `bin/codegen`. Keeping it in sync with the recorded sha256
+// (above) is what makes an SDK bump produce matching bindings + version metadata.
+$resourcesDir = $root . '/resources';
+if (!is_dir($resourcesDir) && !mkdir($resourcesDir, 0755, true)) {
+    fwrite(STDERR, "Error: Failed to create directory: {$resourcesDir}\n");
+    exit(1);
+}
+if (!copy($jsonSource, $resourcesDir . '/steam_api.json')) {
+    fwrite(STDERR, "Error: Failed to copy steam_api.json to resources/\n");
+    exit(1);
+}
+echo "Written: resources/steam_api.json\n";
 
 // --- copy redistributable binaries ---
 $binaries = [
