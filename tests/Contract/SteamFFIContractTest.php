@@ -420,4 +420,12 @@ describe('Inventory', function (): void {
         $handle = $inv->consumeItem(42, 1);
         expect($handle?->isValid())->toBeTrue();
     });
+
+    it('getItemsByID builds a uint64 id array (incl. a high-bit id) and returns a handle', function (): void {
+        // Exercises the SteamItemInstanceID_t[] input-fill loop on real FFI;
+        // PHP_INT_MIN + 1 is a wraparound uint64 with the high bit set.
+        $inv = new Inventory($this->ffi);
+        $handle = $inv->getItemsByID([42, PHP_INT_MIN + 1]);
+        expect($handle?->isValid())->toBeTrue();
+    });
 });
