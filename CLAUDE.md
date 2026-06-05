@@ -188,13 +188,13 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 **non-goals** here. Target surface ≈ 14 interfaces.
 
 **Implemented** (core methods wrapped; not yet full per-interface coverage):
-`User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset).
+`User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset),
+`Inventory` (read flow + item definitions + consume; result-handle/callback async, no await).
 
 **Planned** — order for new `src/Api/` wrappers:
-1. `Inventory` — items / microtransactions (SteamInventoryResult_t async)
-2. `UGC` — Workshop (absorbs RemoteStorage's deferred publish methods)
-3. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
-4. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
+1. `UGC` — Workshop (absorbs RemoteStorage's deferred publish methods)
+2. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
+3. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
 
 **Method-level backfill** (separate track from new interfaces): Implemented
 wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps

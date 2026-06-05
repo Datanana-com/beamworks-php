@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Inventory` API wrapper (Steam Inventory): `getAllItems()`, `getItemsByID()`,
+  `getResultStatus()` (returns the `EResult` enum), `getResultItems()`,
+  `getResultTimestamp()`, `checkResultSteamID()`, `destroyResult()`,
+  `loadItemDefinitions()`, `getItemDefinitionIds()`, `getItemDefinitionProperty()`,
+  and `consumeItem()`. Microtransactions, property updates, exchange/transfer/trade,
+  serialize/deserialize, and promo-eligibility stay out of scope.
+- `InventoryItem` (with `isConsumed()`/`isRemoved()`/`isNoTrade()` flag helpers) and
+  `InventoryResultHandle` DTOs.
+- `SteamClient::inventory()` lazy accessor.
 - `RemoteStorage` API wrapper (Steam Cloud): `fileWrite()` / `fileRead()`
   (binary-safe, NUL-byte preserving), `fileExists()`, `filePersisted()`,
   `fileDelete()`, `fileForget()`, `getFileSize()`, `getFileTimestamp()`,

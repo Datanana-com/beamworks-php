@@ -369,6 +369,139 @@ uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForAccount(void *self) { (voi
 uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForApp(void *self)     { (void)self; return 1; }
 void    SteamAPI_ISteamRemoteStorage_SetCloudEnabledForApp(void *self, uint8_t bEnabled) { (void)self; (void)bEnabled; }
 
+/* ----------------------------------------------------- ISteamInventory
+
+   Synchronous fake: results are always ready (status OK). The async-readiness
+   path (waiting on SteamInventoryResultReady_t) is NOT modeled — no pump here.
+   Fixed 2-item inventory; item 0 has a uint64 id with the high bit set to prove
+   wraparound-int round-tripping, and flags 512 (Consumed). */
+
+typedef int EResult;
+typedef int SteamInventoryResult_t;
+typedef int SteamItemDef_t;
+typedef unsigned long long SteamItemInstanceID_t;
+typedef struct SteamItemDetails_t {
+    SteamItemInstanceID_t m_itemId;
+    SteamItemDef_t m_iDefinition;
+    uint16_t m_unQuantity;
+    uint16_t m_unFlags;
+} SteamItemDetails_t;
+
+#define INV_HANDLE 7
+
+uint8_t SteamAPI_ISteamInventory_GetAllItems(void *self, SteamInventoryResult_t *pResultHandle)
+{
+    (void)self;
+    if (pResultHandle) *pResultHandle = INV_HANDLE;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamInventory_GetItemsByID(void *self, SteamInventoryResult_t *pResultHandle, const SteamItemInstanceID_t *pInstanceIDs, uint32_t unCountInstanceIDs)
+{
+    (void)self;
+    (void)pInstanceIDs;
+    (void)unCountInstanceIDs;
+    if (pResultHandle) *pResultHandle = INV_HANDLE;
+    return 1;
+}
+
+EResult SteamAPI_ISteamInventory_GetResultStatus(void *self, SteamInventoryResult_t resultHandle)
+{
+    (void)self;
+    return (resultHandle == INV_HANDLE) ? 1 : 22; /* 1 = OK, 22 = Pending */
+}
+
+uint8_t SteamAPI_ISteamInventory_GetResultItems(void *self, SteamInventoryResult_t resultHandle, SteamItemDetails_t *pOutItemsArray, uint32_t *punOutItemsArraySize)
+{
+    (void)self;
+    if (resultHandle != INV_HANDLE || !punOutItemsArraySize) return 0; /* not ready */
+    if (!pOutItemsArray) { *punOutItemsArraySize = 2; return 1; }       /* size query */
+
+    uint32_t cap = *punOutItemsArraySize;
+    if (cap >= 1) {
+        pOutItemsArray[0].m_itemId = 0x8000000000000001ULL; /* high bit -> wraparound int */
+        pOutItemsArray[0].m_iDefinition = 100;
+        pOutItemsArray[0].m_unQuantity = 5;
+        pOutItemsArray[0].m_unFlags = 512; /* k_ESteamItemConsumed */
+    }
+    if (cap >= 2) {
+        pOutItemsArray[1].m_itemId = 42ULL;
+        pOutItemsArray[1].m_iDefinition = 200;
+        pOutItemsArray[1].m_unQuantity = 1;
+        pOutItemsArray[1].m_unFlags = 0;
+    }
+    *punOutItemsArraySize = 2;
+    return 1;
+}
+
+uint32_t SteamAPI_ISteamInventory_GetResultTimestamp(void *self, SteamInventoryResult_t resultHandle)
+{
+    (void)self;
+    (void)resultHandle;
+    return 1700000000U;
+}
+
+uint8_t SteamAPI_ISteamInventory_CheckResultSteamID(void *self, SteamInventoryResult_t resultHandle, uint64_t steamIDExpected)
+{
+    (void)self;
+    (void)resultHandle;
+    return (uint8_t)(steamIDExpected == 76561198000000001ULL);
+}
+
+void SteamAPI_ISteamInventory_DestroyResult(void *self, SteamInventoryResult_t resultHandle)
+{
+    (void)self;
+    (void)resultHandle;
+}
+
+uint8_t SteamAPI_ISteamInventory_ConsumeItem(void *self, SteamInventoryResult_t *pResultHandle, SteamItemInstanceID_t itemConsume, uint32_t unQuantity)
+{
+    (void)self;
+    (void)itemConsume;
+    (void)unQuantity;
+    if (pResultHandle) *pResultHandle = INV_HANDLE;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamInventory_LoadItemDefinitions(void *self)
+{
+    (void)self;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamInventory_GetItemDefinitionIDs(void *self, SteamItemDef_t *pItemDefIDs, uint32_t *punItemDefIDsArraySize)
+{
+    (void)self;
+    if (!punItemDefIDsArraySize) return 0;
+    if (!pItemDefIDs) { *punItemDefIDsArraySize = 2; return 1; } /* size query */
+
+    uint32_t cap = *punItemDefIDsArraySize;
+    if (cap >= 1) pItemDefIDs[0] = 100;
+    if (cap >= 2) pItemDefIDs[1] = 200;
+    *punItemDefIDsArraySize = 2;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamInventory_GetItemDefinitionProperty(void *self, SteamItemDef_t iDefinition, const char *pchPropertyName, char *pchValueBuffer, uint32_t *punValueBufferSizeOut)
+{
+    (void)self;
+    (void)iDefinition;
+    (void)pchPropertyName;
+    const char *val = "swordOfTruth";
+    uint32_t need = (uint32_t)strlen(val) + 1; /* include NUL */
+    if (!punValueBufferSizeOut) return 0;
+    if (!pchValueBuffer) { *punValueBufferSizeOut = need; return 1; } /* size query */
+
+    uint32_t cap = *punValueBufferSizeOut;
+    uint32_t n = cap < need ? cap : need;
+    if (n > 0) {
+        memcpy(pchValueBuffer, val, n - 1);
+        pchValueBuffer[n - 1] = '\0';
+    }
+    *punValueBufferSizeOut = need;
+    return 1;
+}
+
 /* ----------------------------------------------------------- Accessor stubs (all interfaces) */
 
 void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }

@@ -6,6 +6,7 @@ namespace DatananaCom\BeamworksPhp;
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\Inventory;
 use DatananaCom\BeamworksPhp\Api\RemoteStorage;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
@@ -60,6 +61,8 @@ final class SteamClient
     private ?Utils $utils = null;
 
     private ?RemoteStorage $remoteStorage = null;
+
+    private ?Inventory $inventory = null;
 
     public function __construct(
         private readonly SteamFFIInterface $ffi,
@@ -145,6 +148,7 @@ final class SteamClient
         $this->apps = null;
         $this->utils = null;
         $this->remoteStorage = null;
+        $this->inventory = null;
 
         $this->logger->info('Steam shutdown');
     }
@@ -292,6 +296,17 @@ final class SteamClient
         $this->assertReady('remoteStorage()');
 
         return $this->remoteStorage ??= new RemoteStorage($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Inventory service (items, item definitions).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function inventory(): Inventory
+    {
+        $this->assertReady('inventory()');
+
+        return $this->inventory ??= new Inventory($this->ffi);
     }
 
     /**

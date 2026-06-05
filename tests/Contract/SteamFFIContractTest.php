@@ -15,12 +15,14 @@ declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\Inventory;
 use DatananaCom\BeamworksPhp\Api\RemoteStorage;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
+use DatananaCom\BeamworksPhp\Generated\EResult;
 
 /**
  * Minimal cdef string containing only the functions the fake shim exports.
@@ -98,6 +100,30 @@ uint8_t SteamAPI_ISteamRemoteStorage_GetQuota(void *self, uint64_t *pnTotalBytes
 uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForAccount(void *self);
 uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForApp(void *self);
 void SteamAPI_ISteamRemoteStorage_SetCloudEnabledForApp(void *self, uint8_t bEnabled);
+
+typedef int EResult;
+typedef int SteamInventoryResult_t;
+typedef int SteamItemDef_t;
+typedef unsigned long long SteamItemInstanceID_t;
+typedef struct SteamItemDetails_t {
+    SteamItemInstanceID_t m_itemId;
+    SteamItemDef_t m_iDefinition;
+    uint16_t m_unQuantity;
+    uint16_t m_unFlags;
+} SteamItemDetails_t;
+
+void *SteamAPI_SteamInventory_v003(void);
+uint8_t SteamAPI_ISteamInventory_GetAllItems(void *self, SteamInventoryResult_t *pResultHandle);
+uint8_t SteamAPI_ISteamInventory_GetItemsByID(void *self, SteamInventoryResult_t *pResultHandle, const SteamItemInstanceID_t *pInstanceIDs, uint32_t unCountInstanceIDs);
+EResult SteamAPI_ISteamInventory_GetResultStatus(void *self, SteamInventoryResult_t resultHandle);
+uint8_t SteamAPI_ISteamInventory_GetResultItems(void *self, SteamInventoryResult_t resultHandle, SteamItemDetails_t *pOutItemsArray, uint32_t *punOutItemsArraySize);
+uint32_t SteamAPI_ISteamInventory_GetResultTimestamp(void *self, SteamInventoryResult_t resultHandle);
+uint8_t SteamAPI_ISteamInventory_CheckResultSteamID(void *self, SteamInventoryResult_t resultHandle, uint64_t steamIDExpected);
+void SteamAPI_ISteamInventory_DestroyResult(void *self, SteamInventoryResult_t resultHandle);
+uint8_t SteamAPI_ISteamInventory_ConsumeItem(void *self, SteamInventoryResult_t *pResultHandle, SteamItemInstanceID_t itemConsume, uint32_t unQuantity);
+uint8_t SteamAPI_ISteamInventory_LoadItemDefinitions(void *self);
+uint8_t SteamAPI_ISteamInventory_GetItemDefinitionIDs(void *self, SteamItemDef_t *pItemDefIDs, uint32_t *punItemDefIDsArraySize);
+uint8_t SteamAPI_ISteamInventory_GetItemDefinitionProperty(void *self, SteamItemDef_t iDefinition, const char *pchPropertyName, char *pchValueBuffer, uint32_t *punValueBufferSizeOut);
 CDEF;
 }
 
@@ -344,5 +370,54 @@ describe('RemoteStorage', function (): void {
 
         $rs->fileDelete('misc.dat');
         expect($rs->getFileCount())->toBe(0);
+    });
+});
+
+describe('Inventory', function (): void {
+    it('getAllItems -> getResultItems round-trips all four fields of every item', function (): void {
+        $inv = new Inventory($this->ffi);
+
+        $handle = $inv->getAllItems();
+        expect($handle?->isValid())->toBeTrue();
+        expect($inv->getResultStatus($handle))->toBe(EResult::OK);
+
+        $items = $inv->getResultItems($handle);
+        expect($items)->toHaveCount(2);
+
+        // Item 0: uint64 id with the high bit set must round-trip bit-exact as a
+        // wraparound int (0x8000000000000001 == PHP_INT_MIN + 1), flags = Consumed.
+        expect($items[0]->itemId)->toBe(PHP_INT_MIN + 1);
+        expect($items[0]->definitionId)->toBe(100);
+        expect($items[0]->quantity)->toBe(5);
+        expect($items[0]->flags)->toBe(512);
+        expect($items[0]->isConsumed())->toBeTrue();
+        expect($items[0]->isRemoved())->toBeFalse();
+
+        // Item 1: distinct values, no flags.
+        expect($items[1]->itemId)->toBe(42);
+        expect($items[1]->definitionId)->toBe(200);
+        expect($items[1]->quantity)->toBe(1);
+        expect($items[1]->flags)->toBe(0);
+        expect($items[1]->isConsumed())->toBeFalse();
+
+        expect($inv->getResultTimestamp($handle))->toBe(1700000000);
+        expect($inv->checkResultSteamID($handle, 76561198000000001))->toBeTrue();
+        expect($inv->checkResultSteamID($handle, 1))->toBeFalse();
+
+        $inv->destroyResult($handle);
+    });
+
+    it('item definitions: load, enumerate ids, read a property', function (): void {
+        $inv = new Inventory($this->ffi);
+
+        expect($inv->loadItemDefinitions())->toBeTrue();
+        expect($inv->getItemDefinitionIds())->toBe([100, 200]);
+        expect($inv->getItemDefinitionProperty(100, 'name'))->toBe('swordOfTruth');
+    });
+
+    it('consumeItem returns a valid result handle', function (): void {
+        $inv = new Inventory($this->ffi);
+        $handle = $inv->consumeItem(42, 1);
+        expect($handle?->isValid())->toBeTrue();
     });
 });

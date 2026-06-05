@@ -213,7 +213,7 @@ $client = SteamClient::create(logger: $logger);
 | Apps            | Implemented | `$client->apps()`    | `Api\Apps` |
 | Utils           | Implemented | `$client->utils()`   | `Api\Utils` |
 | RemoteStorage   | Implemented | `$client->remoteStorage()` | `Api\RemoteStorage` |
-| Inventory       | Roadmap     | —                 | — |
+| Inventory       | Implemented | `$client->inventory()` | `Api\Inventory` |
 | UGC             | Roadmap     | —                 | — |
 | Input           | Roadmap     | —                 | — |
 
