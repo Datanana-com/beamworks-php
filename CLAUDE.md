@@ -181,17 +181,31 @@ If `SESSION_HANDOFF.md` exists in repo root:
 
 If no handoff exists, start from `git status` and `git log --oneline -10`.
 
-## Api Interface Priority
+## Api Interface Roadmap
 
-Order for new `src/Api/` wrappers:
-1. `User` — identity, auth tickets
-2. `Friends` — persona names
-3. `UserStats` — achievements, stats
-4. `Apps` / `Utils` — DLC, overlay, language
-5. `RemoteStorage` — cloud saves
-6. `Inventory` — item-based features
-7. `UGC` — Workshop
-8. `Input` — controller (lowest)
+Scope = **client-facing** Steam features. The SDK exposes 33 interfaces / ~913
+methods; most are dedicated-server, networking, or matchmaking infra that are
+**non-goals** here. Target surface ≈ 14 interfaces.
+
+**Implemented** (core methods wrapped; not yet full per-interface coverage):
+`User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset).
+
+**Planned** — order for new `src/Api/` wrappers:
+1. `Inventory` — items / microtransactions (SteamInventoryResult_t async)
+2. `UGC` — Workshop (absorbs RemoteStorage's deferred publish methods)
+3. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
+4. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
+
+**Method-level backfill** (separate track from new interfaces): Implemented
+wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps
+as consumers need them, not speculatively.
+
+**Non-goals** (out of scope; candidates for a future separate package): dedicated
+server (`GameServer`, `GameServerStats`); networking (`NetworkingSockets`,
+`NetworkingUtils`, `Networking`, `NetworkingMessages`); matchmaking/lobbies
+(`Matchmaking`, `MatchmakingServers` + response interfaces); browser/HTTP
+(`HTMLSurface`, `HTTP` — use PHP curl, see golden rule 5); `Parties`, `Video`.
+`ISteamClient` is the internal factory accessor, never a user-facing wrapper.
 
 ## SDK & Generated Artifacts
 
