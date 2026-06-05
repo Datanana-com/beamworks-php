@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Ugc` API wrapper (Steam Workshop, consumer subset): `subscribeItem()` /
+  `unsubscribeItem()` (async `CallResultHandle`), `getNumSubscribedItems()`,
+  `getSubscribedItems()`, `getNumDownloadedItems()`, `getDownloadedItems()`,
+  `getItemState()`, `getItemInstallInfo()`, `getItemDownloadInfo()`,
+  `downloadItem()`, and `suspendDownloads()`. The catalog query API and item
+  creation/publishing stay out of scope.
+- `ItemState` (EItemState flag helpers), `ItemInstallInfo`, and `ItemDownloadInfo`
+  (`progressFraction()`/`isComplete()`) DTOs.
+- `SteamClient::ugc()` lazy accessor.
+- `SteamCallbackId::RemoteStorageSubscribePublishedFileResult` (1313) and
+  `RemoteStorageUnsubscribePublishedFileResult` (1315) enum cases.
 - `Inventory` API wrapper (Steam Inventory): `getAllItems()`, `getItemsByID()`,
   `getResultStatus()` (returns the `EResult` enum), `getResultItems()`,
   `getResultTimestamp()`, `checkResultSteamID()`, `destroyResult()`,

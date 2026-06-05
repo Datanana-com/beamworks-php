@@ -502,6 +502,106 @@ uint8_t SteamAPI_ISteamInventory_GetItemDefinitionProperty(void *self, SteamItem
     return 1;
 }
 
+/* ------------------------------------------------------------ ISteamUGC (Workshop)
+
+   Consumer-subset fake. Subscribed list has 2 ids (one high-bit uint64 to prove
+   wraparound round-tripping); item state 13 = Subscribed|Installed|NeedsUpdate;
+   install info uses a fixed folder; id 0 is treated as "not installed". The
+   CallResult (Subscribe/Unsubscribe) live path is not modeled (no pump). */
+
+typedef unsigned long long PublishedFileId_t;
+typedef unsigned long long SteamAPICall_t;
+
+SteamAPICall_t SteamAPI_ISteamUGC_SubscribeItem(void *self, PublishedFileId_t nPublishedFileID)
+{
+    (void)self;
+    (void)nPublishedFileID;
+    return 1ULL;
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_UnsubscribeItem(void *self, PublishedFileId_t nPublishedFileID)
+{
+    (void)self;
+    (void)nPublishedFileID;
+    return 1ULL;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetNumSubscribedItems(void *self, uint8_t bIncludeLocallyDisabled)
+{
+    (void)self;
+    (void)bIncludeLocallyDisabled;
+    return 2;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetSubscribedItems(void *self, PublishedFileId_t *pvec, uint32_t cMaxEntries, uint8_t bIncludeLocallyDisabled)
+{
+    (void)self;
+    (void)bIncludeLocallyDisabled;
+    if (!pvec) return 0;
+    uint32_t n = cMaxEntries < 2 ? cMaxEntries : 2;
+    if (n >= 1) pvec[0] = 0x8000000000000001ULL; /* high bit -> wraparound int */
+    if (n >= 2) pvec[1] = 42ULL;
+    return n;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetNumDownloadedItems(void *self)
+{
+    (void)self;
+    return 1;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetDownloadedItems(void *self, PublishedFileId_t *pvec, uint32_t cMaxEntries)
+{
+    (void)self;
+    if (!pvec || cMaxEntries < 1) return 0;
+    pvec[0] = 0x8000000000000001ULL;
+    return 1;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetItemState(void *self, PublishedFileId_t nPublishedFileID)
+{
+    (void)self;
+    (void)nPublishedFileID;
+    return 13; /* Subscribed|Installed|NeedsUpdate (1|4|8) */
+}
+
+uint8_t SteamAPI_ISteamUGC_GetItemInstallInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punSizeOnDisk, char *pchFolder, uint32_t cchFolderSize, uint32_t *punTimeStamp)
+{
+    (void)self;
+    if (nPublishedFileID == 0) return 0; /* not installed */
+    if (punSizeOnDisk) *punSizeOnDisk = 0x8000000000000001ULL;
+    if (pchFolder && cchFolderSize > 0) {
+        const char *f = "C:/ws/12345";
+        strncpy(pchFolder, f, cchFolderSize - 1);
+        pchFolder[cchFolderSize - 1] = '\0';
+    }
+    if (punTimeStamp) *punTimeStamp = 1700000000U;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetItemDownloadInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punBytesDownloaded, uint64_t *punBytesTotal)
+{
+    (void)self;
+    (void)nPublishedFileID;
+    if (punBytesDownloaded) *punBytesDownloaded = 512;
+    if (punBytesTotal) *punBytesTotal = 1024;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_DownloadItem(void *self, PublishedFileId_t nPublishedFileID, uint8_t bHighPriority)
+{
+    (void)self;
+    (void)nPublishedFileID;
+    (void)bHighPriority;
+    return 1;
+}
+
+void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend)
+{
+    (void)self;
+    (void)bSuspend;
+}
+
 /* ----------------------------------------------------------- Accessor stubs (all interfaces) */
 
 void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }

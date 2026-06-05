@@ -189,12 +189,13 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 
 **Implemented** (core methods wrapped; not yet full per-interface coverage):
 `User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset),
-`Inventory` (read flow + item definitions + consume; result-handle/callback async, no await).
+`Inventory` (read flow + item definitions + consume; result-handle/callback async, no await),
+`Ugc` (Workshop consumer subset: subscribe lifecycle + downloads; catalog query + publishing deferred).
 
 **Planned** — order for new `src/Api/` wrappers:
-1. `UGC` — Workshop (absorbs RemoteStorage's deferred publish methods)
-2. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
-3. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
+1. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
+2. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
+3. UGC second pass — catalog query API + item creation/publishing
 
 **Method-level backfill** (separate track from new interfaces): Implemented
 wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps

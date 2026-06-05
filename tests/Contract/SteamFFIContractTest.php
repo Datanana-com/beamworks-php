@@ -17,6 +17,7 @@ use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
 use DatananaCom\BeamworksPhp\Api\Inventory;
 use DatananaCom\BeamworksPhp\Api\RemoteStorage;
+use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
@@ -124,6 +125,21 @@ uint8_t SteamAPI_ISteamInventory_ConsumeItem(void *self, SteamInventoryResult_t 
 uint8_t SteamAPI_ISteamInventory_LoadItemDefinitions(void *self);
 uint8_t SteamAPI_ISteamInventory_GetItemDefinitionIDs(void *self, SteamItemDef_t *pItemDefIDs, uint32_t *punItemDefIDsArraySize);
 uint8_t SteamAPI_ISteamInventory_GetItemDefinitionProperty(void *self, SteamItemDef_t iDefinition, const char *pchPropertyName, char *pchValueBuffer, uint32_t *punValueBufferSizeOut);
+
+typedef unsigned long long PublishedFileId_t;
+
+void *SteamAPI_SteamUGC_v021(void);
+SteamAPICall_t SteamAPI_ISteamUGC_SubscribeItem(void *self, PublishedFileId_t nPublishedFileID);
+SteamAPICall_t SteamAPI_ISteamUGC_UnsubscribeItem(void *self, PublishedFileId_t nPublishedFileID);
+uint32_t SteamAPI_ISteamUGC_GetNumSubscribedItems(void *self, uint8_t bIncludeLocallyDisabled);
+uint32_t SteamAPI_ISteamUGC_GetSubscribedItems(void *self, PublishedFileId_t *pvec, uint32_t cMaxEntries, uint8_t bIncludeLocallyDisabled);
+uint32_t SteamAPI_ISteamUGC_GetNumDownloadedItems(void *self);
+uint32_t SteamAPI_ISteamUGC_GetDownloadedItems(void *self, PublishedFileId_t *pvec, uint32_t cMaxEntries);
+uint32_t SteamAPI_ISteamUGC_GetItemState(void *self, PublishedFileId_t nPublishedFileID);
+uint8_t SteamAPI_ISteamUGC_GetItemInstallInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punSizeOnDisk, char *pchFolder, uint32_t cchFolderSize, uint32_t *punTimeStamp);
+uint8_t SteamAPI_ISteamUGC_GetItemDownloadInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punBytesDownloaded, uint64_t *punBytesTotal);
+uint8_t SteamAPI_ISteamUGC_DownloadItem(void *self, PublishedFileId_t nPublishedFileID, uint8_t bHighPriority);
+void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend);
 CDEF;
 }
 
@@ -427,5 +443,61 @@ describe('Inventory', function (): void {
         $inv = new Inventory($this->ffi);
         $handle = $inv->getItemsByID([42, PHP_INT_MIN + 1]);
         expect($handle?->isValid())->toBeTrue();
+    });
+});
+
+describe('Ugc', function (): void {
+    it('getSubscribedItems / getDownloadedItems round-trip a uint64 id array (incl. a high-bit id)', function (): void {
+        $ugc = new Ugc($this->ffi);
+
+        expect($ugc->getNumSubscribedItems())->toBe(2);
+        // PublishedFileId_t[] decay + per-element wraparound (int) cast on real FFI.
+        expect($ugc->getSubscribedItems())->toBe([PHP_INT_MIN + 1, 42]);
+        expect($ugc->getDownloadedItems())->toBe([PHP_INT_MIN + 1]);
+    });
+
+    it('getItemState decodes the EItemState bitfield (13 = Subscribed|Installed|NeedsUpdate)', function (): void {
+        $state = (new Ugc($this->ffi))->getItemState(12345);
+
+        expect($state->isSubscribed())->toBeTrue();
+        expect($state->isInstalled())->toBeTrue();
+        expect($state->needsUpdate())->toBeTrue();
+        expect($state->isDownloading())->toBeFalse();
+        expect($state->isDownloadPending())->toBeFalse();
+        expect($state->isDisabledLocally())->toBeFalse();
+        expect($state->isLegacyItem())->toBeFalse();
+    });
+
+    it('getItemInstallInfo returns folder + uint64 size; null when not installed', function (): void {
+        $ugc = new Ugc($this->ffi);
+
+        $info = $ugc->getItemInstallInfo(12345);
+        expect($info)->not->toBeNull();
+        expect($info->sizeOnDisk)->toBe(PHP_INT_MIN + 1); // uint64 scalar wraparound round-trip
+        expect($info->folder)->toBe('C:/ws/12345');        // char[] -> toString round-trip
+        expect($info->timestamp)->toBe(1700000000);
+
+        expect($ugc->getItemInstallInfo(0))->toBeNull();    // not-installed branch
+    });
+
+    it('getItemDownloadInfo returns progress, with derived helpers', function (): void {
+        $dl = (new Ugc($this->ffi))->getItemDownloadInfo(12345);
+
+        expect($dl?->bytesDownloaded)->toBe(512);
+        expect($dl?->bytesTotal)->toBe(1024);
+        expect($dl->progressFraction())->toBe(0.5);
+        expect($dl->isComplete())->toBeFalse();
+    });
+
+    it('downloadItem returns true and suspendDownloads does not throw', function (): void {
+        $ugc = new Ugc($this->ffi);
+        expect($ugc->downloadItem(12345, true))->toBeTrue();
+        $ugc->suspendDownloads(true);
+        $ugc->suspendDownloads(false);
+    });
+
+    it('subscribeItem returns a CallResultHandle carrying the subscribe callback id', function (): void {
+        $handle = (new Ugc($this->ffi))->subscribeItem(12345);
+        expect($handle->expectedCallbackId)->toBe(1313);
     });
 });

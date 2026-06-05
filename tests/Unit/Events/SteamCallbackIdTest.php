@@ -13,6 +13,8 @@ describe('SteamCallbackId', function () {
         expect(SteamCallbackId::UserAchievementStored->value)->toBe(1103);
         expect(SteamCallbackId::NumberOfCurrentPlayers->value)->toBe(1107);
         expect(SteamCallbackId::GlobalAchievementPercentagesReady->value)->toBe(1110);
+        expect(SteamCallbackId::RemoteStorageSubscribePublishedFileResult->value)->toBe(1313);
+        expect(SteamCallbackId::RemoteStorageUnsubscribePublishedFileResult->value)->toBe(1315);
     });
 
     it('resolves from integer via from()', function () {

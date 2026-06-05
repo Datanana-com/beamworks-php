@@ -13,4 +13,6 @@ enum SteamCallbackId: int
     case UserAchievementStored = 1103;
     case NumberOfCurrentPlayers = 1107;
     case GlobalAchievementPercentagesReady = 1110;
+    case RemoteStorageSubscribePublishedFileResult = 1313;
+    case RemoteStorageUnsubscribePublishedFileResult = 1315;
 }

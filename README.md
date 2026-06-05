@@ -214,7 +214,7 @@ $client = SteamClient::create(logger: $logger);
 | Utils           | Implemented | `$client->utils()`   | `Api\Utils` |
 | RemoteStorage   | Implemented | `$client->remoteStorage()` | `Api\RemoteStorage` |
 | Inventory       | Implemented | `$client->inventory()` | `Api\Inventory` |
-| UGC             | Roadmap     | —                 | — |
+| UGC             | Implemented | `$client->ugc()`    | `Api\Ugc` |
 | Input           | Roadmap     | —                 | — |
 
 **Scope:** beamworks-php targets client-side Steam features — identity, friends,
