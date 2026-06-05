@@ -500,4 +500,9 @@ describe('Ugc', function (): void {
         $handle = (new Ugc($this->ffi))->subscribeItem(12345);
         expect($handle->expectedCallbackId)->toBe(1313);
     });
+
+    it('unsubscribeItem returns a CallResultHandle carrying the unsubscribe callback id', function (): void {
+        $handle = (new Ugc($this->ffi))->unsubscribeItem(12345);
+        expect($handle->expectedCallbackId)->toBe(1315);
+    });
 });
