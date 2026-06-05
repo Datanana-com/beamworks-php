@@ -33,4 +33,17 @@ interface SteamFFIInterface
      * Wraps \FFI::string().
      */
     public function toString(mixed $cdata): string;
+
+    /**
+     * Allocate a C char buffer and copy the given bytes into it. The result is a
+     * CData char[] that decays to a char* / void* when passed as a call argument.
+     * Binary-safe — NUL bytes in $bytes are preserved. Use for void* in-params.
+     */
+    public function newBuffer(string $bytes): mixed;
+
+    /**
+     * Read exactly $length bytes from a C buffer into a PHP string.
+     * Binary-safe — unlike toString() this does NOT stop at the first NUL byte.
+     */
+    public function readBytes(mixed $cdata, int $length): string;
 }

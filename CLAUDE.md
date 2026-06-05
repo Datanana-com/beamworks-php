@@ -91,6 +91,7 @@ Implemented interfaces:
 - `UserStats`: `getStatInt()`, `setAchievement()`, `storeStats()`, etc.
 - `Apps`: `isSubscribed()`, `isDlcInstalled()`, `getAppBuildId()`, `getCurrentGameLanguage()`, etc.
 - `Utils`: `getAppId()`, `getIpCountry()`, `isOverlayEnabled()`, `getSteamUiLanguage()`, etc.
+- `RemoteStorage`: `fileWrite()`, `fileRead()` (binary-safe), `getQuota()`, `getFileNameAndSize()`, cloud-enable toggles, etc. (cloud-file subset; Workshop/UGC excluded)
 
 ### Layer 3: `SteamClient` (`src/SteamClient.php`)
 

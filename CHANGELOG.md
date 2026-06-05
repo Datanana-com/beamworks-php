@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `RemoteStorage` API wrapper (Steam Cloud): `fileWrite()` / `fileRead()`
+  (binary-safe, NUL-byte preserving), `fileExists()`, `filePersisted()`,
+  `fileDelete()`, `fileForget()`, `getFileSize()`, `getFileTimestamp()`,
+  `getFileCount()`, `getFileNameAndSize()`, `getQuota()`, and the per-app cloud
+  toggles. Workshop/UGC publishing stays out of scope (belongs to the UGC
+  interface).
+- `RemoteStorageFile` and `RemoteStorageQuota` DTOs.
+- `SteamClient::remoteStorage()` lazy accessor.
+- `SteamFFIInterface::newBuffer()` / `readBytes()` — binary-safe `void *`
+  marshalling helpers (length-aware, so binary saves are not truncated at the
+  first NUL byte).
+
 ## [1.0.1] - 2026-05-31
 
 ### Added

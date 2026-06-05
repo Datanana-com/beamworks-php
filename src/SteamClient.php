@@ -6,6 +6,7 @@ namespace DatananaCom\BeamworksPhp;
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\RemoteStorage;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
@@ -57,6 +58,8 @@ final class SteamClient
     private ?Apps $apps = null;
 
     private ?Utils $utils = null;
+
+    private ?RemoteStorage $remoteStorage = null;
 
     public function __construct(
         private readonly SteamFFIInterface $ffi,
@@ -141,6 +144,7 @@ final class SteamClient
         $this->userStats = null;
         $this->apps = null;
         $this->utils = null;
+        $this->remoteStorage = null;
 
         $this->logger->info('Steam shutdown');
     }
@@ -277,6 +281,17 @@ final class SteamClient
         $this->assertReady('utils()');
 
         return $this->utils ??= new Utils($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Cloud interface (cloud-save file storage).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function remoteStorage(): RemoteStorage
+    {
+        $this->assertReady('remoteStorage()');
+
+        return $this->remoteStorage ??= new RemoteStorage($this->ffi);
     }
 
     /**

@@ -37,6 +37,16 @@ function makeLoggingFfi(array $returnMap = []): SteamFFIInterface
         {
             return '';
         }
+
+        public function newBuffer(string $bytes): mixed
+        {
+            return $bytes;
+        }
+
+        public function readBytes(mixed $cdata, int $length): string
+        {
+            return '';
+        }
     };
 }
 

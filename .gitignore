@@ -14,6 +14,9 @@
 /coverage-clover.xml
 /.phpunit.cache
 
+# Local PHP 8.5 CI-mirror runner (throwaway dev helper, see SESSION_HANDOFF.md)
+/.cov-run.sh
+
 /tests/Fixtures/*.dll
 /tests/Fixtures/*.so
 /tests/Fixtures/*.dylib

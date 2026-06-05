@@ -47,6 +47,16 @@ function makeUserFfi(array $overrides = []): SteamFFIInterface
             return is_string($cdata) ? $cdata : '';
         }
 
+        public function newBuffer(string $bytes): mixed
+        {
+            return $bytes;
+        }
+
+        public function readBytes(mixed $cdata, int $length): string
+        {
+            return '';
+        }
+
         public function ffi(): object
         {
             return new stdClass;

@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\RemoteStorage;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
@@ -81,6 +82,22 @@ uint8_t SteamAPI_ISteamUtils_IsOverlayEnabled(void *self);
 unsigned char SteamAPI_ISteamUtils_GetCurrentBatteryPower(void *self);
 const char *SteamAPI_ISteamUtils_GetIPCountry(void *self);
 const char *SteamAPI_ISteamUtils_GetSteamUILanguage(void *self);
+
+void *SteamAPI_SteamRemoteStorage_v016(void);
+uint8_t SteamAPI_ISteamRemoteStorage_FileWrite(void *self, const char *pchFile, const void *pvData, int32_t cubData);
+int32_t SteamAPI_ISteamRemoteStorage_FileRead(void *self, const char *pchFile, void *pvData, int32_t cubDataToRead);
+uint8_t SteamAPI_ISteamRemoteStorage_FileExists(void *self, const char *pchFile);
+uint8_t SteamAPI_ISteamRemoteStorage_FilePersisted(void *self, const char *pchFile);
+uint8_t SteamAPI_ISteamRemoteStorage_FileDelete(void *self, const char *pchFile);
+uint8_t SteamAPI_ISteamRemoteStorage_FileForget(void *self, const char *pchFile);
+int32_t SteamAPI_ISteamRemoteStorage_GetFileSize(void *self, const char *pchFile);
+int64_t SteamAPI_ISteamRemoteStorage_GetFileTimestamp(void *self, const char *pchFile);
+int32_t SteamAPI_ISteamRemoteStorage_GetFileCount(void *self);
+const char *SteamAPI_ISteamRemoteStorage_GetFileNameAndSize(void *self, int iFile, int32_t *pnFileSizeInBytes);
+uint8_t SteamAPI_ISteamRemoteStorage_GetQuota(void *self, uint64_t *pnTotalBytes, uint64_t *puAvailableBytes);
+uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForAccount(void *self);
+uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForApp(void *self);
+void SteamAPI_ISteamRemoteStorage_SetCloudEnabledForApp(void *self, uint8_t bEnabled);
 CDEF;
 }
 
@@ -263,5 +280,69 @@ describe('Utils', function (): void {
     it('getSteamUiLanguage() returns "english"', function (): void {
         $utils = new Utils($this->ffi);
         expect($utils->getSteamUiLanguage())->toBe('english');
+    });
+});
+
+describe('RemoteStorage', function (): void {
+    it('round-trips binary data (incl. embedded NUL bytes) through fileWrite/fileRead', function (): void {
+        $rs = new RemoteStorage($this->ffi);
+
+        // Two NUL bytes and a high byte — proves the marshalling is length-aware,
+        // not NUL-terminated. A truncating read would return "save" and fail here.
+        $payload = "save\0data\xff\x00end";
+        $rs->fileDelete('save.dat'); // ensure a clean slot regardless of test order
+
+        expect($rs->fileWrite('save.dat', $payload))->toBeTrue();
+        expect($rs->fileExists('save.dat'))->toBeTrue();
+        expect($rs->getFileSize('save.dat'))->toBe(strlen($payload));
+        expect($rs->fileRead('save.dat'))->toBe($payload);
+
+        $file = $rs->getFileNameAndSize(0);
+        expect($file?->name)->toBe('save.dat');
+        expect($file?->sizeInBytes)->toBe(strlen($payload));
+
+        $quota = $rs->getQuota();
+        expect($quota->totalBytes)->toBe(1048576);
+        expect($quota->usedBytes())->toBe(strlen($payload));
+
+        // Cleanup: delete and confirm the read now reports "missing".
+        expect($rs->fileDelete('save.dat'))->toBeTrue();
+        expect($rs->fileExists('save.dat'))->toBeFalse();
+        expect($rs->fileRead('save.dat'))->toBeNull();
+    });
+
+    it('writes and reads back an empty file as ""', function (): void {
+        $rs = new RemoteStorage($this->ffi);
+        expect($rs->fileWrite('empty.dat', ''))->toBeTrue();
+        expect($rs->fileRead('empty.dat'))->toBe('');
+        $rs->fileDelete('empty.dat');
+    });
+
+    it('isCloudEnabledForApp() returns true', function (): void {
+        $rs = new RemoteStorage($this->ffi);
+        expect($rs->isCloudEnabledForApp())->toBeTrue();
+    });
+
+    it('getFileTimestamp() returns the fake timestamp', function (): void {
+        $rs = new RemoteStorage($this->ffi);
+        $rs->fileWrite('ts.dat', 'x');
+        expect($rs->getFileTimestamp('ts.dat'))->toBe(1700000000);
+        $rs->fileDelete('ts.dat');
+    });
+
+    it('round-trips the remaining cloud-file bindings against the shim', function (): void {
+        $rs = new RemoteStorage($this->ffi);
+        $rs->fileWrite('misc.dat', 'x');
+
+        expect($rs->filePersisted('misc.dat'))->toBeTrue();
+        expect($rs->getFileCount())->toBe(1);
+        expect($rs->fileForget('misc.dat'))->toBeTrue();
+        expect($rs->isCloudEnabledForAccount())->toBeTrue();
+
+        // void return — exercise the binding and confirm it does not throw.
+        $rs->setCloudEnabledForApp(false);
+
+        $rs->fileDelete('misc.dat');
+        expect($rs->getFileCount())->toBe(0);
     });
 });

@@ -131,6 +131,32 @@ final class SteamFFI implements SteamFFIInterface
     }
 
     /**
+     * Allocate a char[] buffer and copy the bytes in (wraps \FFI::memcpy).
+     * char[0] is illegal in FFI, so empty payloads still get a 1-byte buffer;
+     * callers pass the real length (0) to the C function separately.
+     */
+    public function newBuffer(string $bytes): mixed
+    {
+        $len = strlen($bytes);
+        $buffer = $this->ffi->new('char['.max(1, $len).']');
+        if ($len > 0) {
+            \FFI::memcpy($buffer, $bytes, $len);
+        }
+
+        return $buffer;
+    }
+
+    /** Read exactly $length bytes from a buffer, NUL-safe (wraps \FFI::string()). */
+    public function readBytes(mixed $cdata, int $length): string
+    {
+        if ($length <= 0) {
+            return '';
+        }
+
+        return \FFI::string($cdata, $length);
+    }
+
+    /**
      * Resolve the library path from explicit arg, environment, or platform auto-detection.
      *
      * @throws SteamLibraryNotFoundException if the library cannot be located

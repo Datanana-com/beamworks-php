@@ -264,6 +264,111 @@ const char *SteamAPI_ISteamUtils_GetSteamUILanguage(void *self)
     return "english";
 }
 
+/* ------------------------------------------------- ISteamRemoteStorage
+
+   Single-slot in-memory cloud file store. Enough to round-trip one file through
+   FileWrite/FileRead (including embedded NUL bytes) for the contract suite. */
+
+#define RS_MAX 4096
+static char    _rs_name[256] = {0};
+static char    _rs_data[RS_MAX];
+static int32_t _rs_size = 0;
+static int     _rs_has = 0;
+
+uint8_t SteamAPI_ISteamRemoteStorage_FileWrite(void *self, const char *pchFile, const void *pvData, int32_t cubData)
+{
+    (void)self;
+    if (!pchFile || cubData < 0 || cubData > RS_MAX) return 0;
+    strncpy(_rs_name, pchFile, sizeof(_rs_name) - 1);
+    _rs_name[sizeof(_rs_name) - 1] = '\0';
+    if (cubData > 0) memcpy(_rs_data, pvData, (size_t)cubData);
+    _rs_size = cubData;
+    _rs_has = 1;
+    return 1;
+}
+
+int32_t SteamAPI_ISteamRemoteStorage_FileRead(void *self, const char *pchFile, void *pvData, int32_t cubDataToRead)
+{
+    (void)self;
+    if (!_rs_has || !pchFile || strcmp(pchFile, _rs_name) != 0) return 0;
+    int32_t n = cubDataToRead < _rs_size ? cubDataToRead : _rs_size;
+    if (n < 0) n = 0;
+    if (n > 0) memcpy(pvData, _rs_data, (size_t)n);
+    return n;
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_FileExists(void *self, const char *pchFile)
+{
+    (void)self;
+    return (uint8_t)(_rs_has && pchFile && strcmp(pchFile, _rs_name) == 0);
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_FilePersisted(void *self, const char *pchFile)
+{
+    return SteamAPI_ISteamRemoteStorage_FileExists(self, pchFile);
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_FileDelete(void *self, const char *pchFile)
+{
+    (void)self;
+    if (_rs_has && pchFile && strcmp(pchFile, _rs_name) == 0) {
+        _rs_has = 0;
+        _rs_size = 0;
+        _rs_name[0] = '\0';
+        return 1;
+    }
+    return 0;
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_FileForget(void *self, const char *pchFile)
+{
+    (void)self;
+    (void)pchFile;
+    return 1;
+}
+
+int32_t SteamAPI_ISteamRemoteStorage_GetFileSize(void *self, const char *pchFile)
+{
+    (void)self;
+    return (_rs_has && pchFile && strcmp(pchFile, _rs_name) == 0) ? _rs_size : 0;
+}
+
+int64_t SteamAPI_ISteamRemoteStorage_GetFileTimestamp(void *self, const char *pchFile)
+{
+    (void)self;
+    (void)pchFile;
+    return 1700000000LL;
+}
+
+int32_t SteamAPI_ISteamRemoteStorage_GetFileCount(void *self)
+{
+    (void)self;
+    return _rs_has ? 1 : 0;
+}
+
+const char *SteamAPI_ISteamRemoteStorage_GetFileNameAndSize(void *self, int iFile, int32_t *pnFileSizeInBytes)
+{
+    (void)self;
+    if (_rs_has && iFile == 0) {
+        if (pnFileSizeInBytes) *pnFileSizeInBytes = _rs_size;
+        return _rs_name;
+    }
+    if (pnFileSizeInBytes) *pnFileSizeInBytes = 0;
+    return "";
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_GetQuota(void *self, uint64_t *pnTotalBytes, uint64_t *puAvailableBytes)
+{
+    (void)self;
+    if (pnTotalBytes) *pnTotalBytes = 1048576ULL;                                 /* 1 MiB */
+    if (puAvailableBytes) *puAvailableBytes = 1048576ULL - (uint64_t)_rs_size;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForAccount(void *self) { (void)self; return 1; }
+uint8_t SteamAPI_ISteamRemoteStorage_IsCloudEnabledForApp(void *self)     { (void)self; return 1; }
+void    SteamAPI_ISteamRemoteStorage_SetCloudEnabledForApp(void *self, uint8_t bEnabled) { (void)self; (void)bEnabled; }
+
 /* ----------------------------------------------------------- Accessor stubs (all interfaces) */
 
 void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }

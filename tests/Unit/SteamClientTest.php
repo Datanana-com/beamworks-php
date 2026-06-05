@@ -61,6 +61,16 @@ function makeFfi(array $returnMap = [], array &$callCounts = []): SteamFFIInterf
         {
             return '';
         }
+
+        public function newBuffer(string $bytes): mixed
+        {
+            return $bytes;
+        }
+
+        public function readBytes(mixed $cdata, int $length): string
+        {
+            return '';
+        }
     };
 }
 
@@ -119,6 +129,16 @@ describe('SteamClient::init()', function () {
             public function toString(mixed $cdata): string
             {
                 return 'Steam not running';
+            }
+
+            public function newBuffer(string $bytes): mixed
+            {
+                return $bytes;
+            }
+
+            public function readBytes(mixed $cdata, int $length): string
+            {
+                return '';
             }
         };
 

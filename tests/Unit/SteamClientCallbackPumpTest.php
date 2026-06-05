@@ -77,6 +77,16 @@ function makePumpFfi(object $queue): SteamFFIInterface
         {
             return '';
         }
+
+        public function newBuffer(string $bytes): mixed
+        {
+            return $bytes;
+        }
+
+        public function readBytes(mixed $cdata, int $length): string
+        {
+            return '';
+        }
     };
 }
 
@@ -294,6 +304,16 @@ describe('SteamClient callback pump — PSR-14 dispatch', function () {
             {
                 return '';
             }
+
+            public function newBuffer(string $bytes): mixed
+            {
+                return $bytes;
+            }
+
+            public function readBytes(mixed $cdata, int $length): string
+            {
+                return '';
+            }
         };
 
         $client = new SteamClient($ffi, new SteamEventDispatcher);
@@ -392,6 +412,16 @@ function makeCallResultPumpFfi(object $cfg): SteamFFIInterface
         }
 
         public function toString(mixed $cdata): string
+        {
+            return '';
+        }
+
+        public function newBuffer(string $bytes): mixed
+        {
+            return $bytes;
+        }
+
+        public function readBytes(mixed $cdata, int $length): string
         {
             return '';
         }
