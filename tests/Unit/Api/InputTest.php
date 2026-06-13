@@ -301,4 +301,22 @@ describe('Input', function () {
             expect((new Input($ffi))->showBindingPanel(5))->toBeFalse();
         });
     });
+
+    describe('getActiveActionSetLayers()', function () {
+        it('returns an empty array when no layers are active', function () {
+            $ffi = makeInputFfi(['SteamAPI_ISteamInput_GetActiveActionSetLayers' => fn () => 0]);
+            expect((new Input($ffi))->getActiveActionSetLayers(5))->toBe([]);
+        });
+    });
+
+    describe('stopAnalogActionMomentum()', function () {
+        it('forwards the controller + analog action handle', function () {
+            $ffi = makeInputFfi();
+            (new Input($ffi))->stopAnalogActionMomentum(5, 99);
+
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamInput_StopAnalogActionMomentum'))[0];
+            expect($call['args'][1])->toBe(5)
+                ->and($call['args'][2])->toBe(99);
+        });
+    });
 });

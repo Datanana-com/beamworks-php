@@ -1047,6 +1047,8 @@ InputActionSetHandle_t SteamAPI_ISteamInput_GetCurrentActionSet(void *self, Inpu
 void SteamAPI_ISteamInput_ActivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle) { (void)self; (void)inputHandle; (void)actionSetLayerHandle; }
 void SteamAPI_ISteamInput_DeactivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle) { (void)self; (void)inputHandle; (void)actionSetLayerHandle; }
 void SteamAPI_ISteamInput_DeactivateAllActionSetLayers(void *self, InputHandle_t inputHandle) { (void)self; (void)inputHandle; }
+int SteamAPI_ISteamInput_GetActiveActionSetLayers(void *self, InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut) { (void)self; (void)inputHandle; if (handlesOut) { handlesOut[0] = 501ULL; handlesOut[1] = 502ULL; } return 2; }
+void SteamAPI_ISteamInput_StopAnalogActionMomentum(void *self, InputHandle_t inputHandle, InputAnalogActionHandle_t eAction) { (void)self; (void)inputHandle; (void)eAction; }
 InputDigitalActionHandle_t SteamAPI_ISteamInput_GetDigitalActionHandle(void *self, const char *pszActionName) { (void)self; (void)pszActionName; return 2002ULL; }
 InputDigitalActionData_t SteamAPI_ISteamInput_GetDigitalActionData(void *self, InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle) { (void)self; (void)inputHandle; (void)digitalActionHandle; InputDigitalActionData_t d; d.bState = 1; d.bActive = 1; return d; }
 InputAnalogActionHandle_t SteamAPI_ISteamInput_GetAnalogActionHandle(void *self, const char *pszActionName) { (void)self; (void)pszActionName; return 3003ULL; }

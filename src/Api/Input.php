@@ -102,6 +102,25 @@ final class Input
         $this->ffi->call('SteamAPI_ISteamInput_DeactivateAllActionSetLayers', $this->self, $inputHandle);
     }
 
+    /**
+     * InputActionSetHandle_t values for the action-set layers currently active on
+     * a controller. Buffer fixed at STEAM_INPUT_MAX_ACTIVE_LAYERS (16).
+     *
+     * @return list<int>
+     */
+    public function getActiveActionSetLayers(int $inputHandle): array
+    {
+        $arr = $this->ffi->newCdata('InputActionSetHandle_t[16]');
+        $n = (int) $this->ffi->call('SteamAPI_ISteamInput_GetActiveActionSetLayers', $this->self, $inputHandle, $arr);
+
+        $handles = [];
+        for ($i = 0; $i < $n; $i++) {
+            $handles[] = (int) $arr[$i];
+        }
+
+        return $handles;
+    }
+
     /** Returns the InputDigitalActionHandle_t for the named digital action. */
     public function getDigitalActionHandle(string $actionName): int
     {
@@ -136,6 +155,12 @@ final class Input
             (float) $d->y,
             (bool) ((int) $d->bActive !== 0),
         );
+    }
+
+    /** Stop an analog action's residual momentum (e.g. a flick-stick spin) on a controller. */
+    public function stopAnalogActionMomentum(int $inputHandle, int $analogActionHandle): void
+    {
+        $this->ffi->call('SteamAPI_ISteamInput_StopAnalogActionMomentum', $this->self, $inputHandle, $analogActionHandle);
     }
 
     /** Send a haptic pulse to the controller's left and right motors (0–65535). */

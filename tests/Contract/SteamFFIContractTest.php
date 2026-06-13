@@ -366,6 +366,8 @@ InputActionSetHandle_t SteamAPI_ISteamInput_GetCurrentActionSet(void *self, Inpu
 void SteamAPI_ISteamInput_ActivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle);
 void SteamAPI_ISteamInput_DeactivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle);
 void SteamAPI_ISteamInput_DeactivateAllActionSetLayers(void *self, InputHandle_t inputHandle);
+int SteamAPI_ISteamInput_GetActiveActionSetLayers(void *self, InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut);
+void SteamAPI_ISteamInput_StopAnalogActionMomentum(void *self, InputHandle_t inputHandle, InputAnalogActionHandle_t eAction);
 InputDigitalActionHandle_t SteamAPI_ISteamInput_GetDigitalActionHandle(void *self, const char *pszActionName);
 InputDigitalActionData_t SteamAPI_ISteamInput_GetDigitalActionData(void *self, InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle);
 InputAnalogActionHandle_t SteamAPI_ISteamInput_GetAnalogActionHandle(void *self, const char *pszActionName);
@@ -1226,6 +1228,11 @@ describe('Input', function (): void {
         $in->activateActionSetLayer(1001, 5);
         $in->deactivateActionSetLayer(1001, 5);
         $in->deactivateAllActionSetLayers(1001);
+        $in->stopAnalogActionMomentum(1001, 5); // void — must not throw
         expect(true)->toBeTrue();
+    });
+
+    it('getActiveActionSetLayers() round-trips the active-layer handle array', function (): void {
+        expect((new Input($this->ffi))->getActiveActionSetLayers(1001))->toBe([501, 502]);
     });
 });
