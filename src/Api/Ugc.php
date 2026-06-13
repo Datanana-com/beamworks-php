@@ -28,9 +28,9 @@ use DatananaCom\BeamworksPhp\Generated\EWorkshopFileType;
  * Scope is the subscribe lifecycle: subscribe/unsubscribe, enumerate subscribed
  * and downloaded items, read item state, install info, and download progress,
  * and trigger/suspend downloads; the catalog query API (build a query, send it,
- * read result rows); and item creation/publishing (create an item, configure an
- * update, submit it, poll progress). Engagement ops (votes, favorites,
- * dependencies) remain out of scope.
+ * read result rows); item creation/publishing (create an item, configure an
+ * update, submit it, poll progress); and engagement ops (votes, favorites,
+ * item-to-item dependencies).
  *
  * PublishedFileId_t values are uint64 surfaced as wraparound (possibly negative)
  * ints — treat them as opaque handles (equality / pass-through only, no math).
@@ -617,5 +617,62 @@ final class Ugc
         );
 
         return new ItemUpdateProgress($status, (int) $processed->cdata, (int) $total->cdata);
+    }
+
+    // ── Engagement: votes / favorites / dependencies ────────────────────────
+    //
+    // All async; each returns a CallResultHandle. Register it with the running
+    // SteamClient (registerCallResult()) or await() never resolves. The raw
+    // uint64 SteamAPICall_t is never (int) cast (see subscribeItem()).
+
+    /** Cast the user's up/down vote on an item. Resolves to SetUserItemVoteResult_t. */
+    public function setUserItemVote(int $publishedFileId, bool $voteUp): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_SetUserItemVote', $this->self, $publishedFileId, $voteUp ? 1 : 0);
+
+        return new CallResultHandle($callId, SteamCallbackId::SetUserItemVoteResult->value);
+    }
+
+    /** Read the user's current vote on an item. Resolves to GetUserItemVoteResult_t. */
+    public function getUserItemVote(int $publishedFileId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_GetUserItemVote', $this->self, $publishedFileId);
+
+        return new CallResultHandle($callId, SteamCallbackId::GetUserItemVoteResult->value);
+    }
+
+    /** Add an item to the user's favorites. Resolves to UserFavoriteItemsListChanged_t. */
+    public function addItemToFavorites(int $appId, int $publishedFileId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_AddItemToFavorites', $this->self, $appId, $publishedFileId);
+
+        return new CallResultHandle($callId, SteamCallbackId::UserFavoriteItemsListChanged->value);
+    }
+
+    /** Remove an item from the user's favorites. Resolves to UserFavoriteItemsListChanged_t. */
+    public function removeItemFromFavorites(int $appId, int $publishedFileId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_RemoveItemFromFavorites', $this->self, $appId, $publishedFileId);
+
+        return new CallResultHandle($callId, SteamCallbackId::UserFavoriteItemsListChanged->value);
+    }
+
+    /**
+     * Declare a parent→child item dependency (e.g. an item belongs to a
+     * collection). Resolves to AddUGCDependencyResult_t.
+     */
+    public function addDependency(int $parentPublishedFileId, int $childPublishedFileId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_AddDependency', $this->self, $parentPublishedFileId, $childPublishedFileId);
+
+        return new CallResultHandle($callId, SteamCallbackId::AddUGCDependencyResult->value);
+    }
+
+    /** Remove a parent→child item dependency. Resolves to RemoveUGCDependencyResult_t. */
+    public function removeDependency(int $parentPublishedFileId, int $childPublishedFileId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_RemoveDependency', $this->self, $parentPublishedFileId, $childPublishedFileId);
+
+        return new CallResultHandle($callId, SteamCallbackId::RemoveUGCDependencyResult->value);
     }
 }

@@ -419,6 +419,61 @@ describe('Ugc', function () {
             expect($call['args'][1])->toBe(99); // handle forwarded; count-0 path took the null branch
         });
     });
+
+    describe('engagement', function () {
+        it('setUserItemVote forwards the vote bool + id, an uncast callId, and SetUserItemVoteResult', function () {
+            // uint64 SteamAPICall_t above PHP_INT_MAX arrives as a float; must not be (int) cast.
+            $raw = 9.2233720368548e18;
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_SetUserItemVote' => fn () => $raw]);
+
+            $handle = (new Ugc($ffi))->setUserItemVote(12345, true);
+
+            expect($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(3408);
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SetUserItemVote');
+            expect($call['args'][1])->toBe(12345)
+                ->and($call['args'][2])->toBe(1); // voteUp -> 1
+        });
+
+        it('getUserItemVote forwards the id and carries GetUserItemVoteResult', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetUserItemVote' => fn () => 5]);
+            $handle = (new Ugc($ffi))->getUserItemVote(12345);
+
+            expect($handle->expectedCallbackId)->toBe(3409);
+            expect(ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_GetUserItemVote')['args'][1])->toBe(12345);
+        });
+
+        it('addItemToFavorites forwards appId + id and carries UserFavoriteItemsListChanged', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_AddItemToFavorites' => fn () => 5]);
+            $handle = (new Ugc($ffi))->addItemToFavorites(480, 12345);
+
+            expect($handle->expectedCallbackId)->toBe(3407);
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_AddItemToFavorites');
+            expect($call['args'][1])->toBe(480)
+                ->and($call['args'][2])->toBe(12345);
+        });
+
+        it('removeItemFromFavorites carries UserFavoriteItemsListChanged', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_RemoveItemFromFavorites' => fn () => 5]);
+            expect((new Ugc($ffi))->removeItemFromFavorites(480, 12345)->expectedCallbackId)->toBe(3407);
+        });
+
+        it('addDependency forwards parent + child and carries AddUGCDependencyResult', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_AddDependency' => fn () => 5]);
+            $handle = (new Ugc($ffi))->addDependency(10, 20);
+
+            expect($handle->expectedCallbackId)->toBe(3412);
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_AddDependency');
+            expect($call['args'][1])->toBe(10)   // parent first
+                ->and($call['args'][2])->toBe(20); // then child
+        });
+
+        it('removeDependency carries RemoveUGCDependencyResult', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_RemoveDependency' => fn () => 5]);
+            expect((new Ugc($ffi))->removeDependency(10, 20)->expectedCallbackId)->toBe(3413);
+        });
+    });
 });
 
 describe('ItemState', function () {

@@ -822,6 +822,49 @@ int SteamAPI_ISteamUGC_GetItemUpdateProgress(void *self, UGCUpdateHandle_t h, ui
     return 3; /* EItemUpdateStatus UploadingContent */
 }
 
+/* ------------------------------------------------------------ ISteamUGC engagement
+
+   Votes / favorites / dependencies. Each echoes a distinctive arg back as the
+   SteamAPICall_t so the contract test can prove the right value reached C:
+   vote echoes the bool, favorites echo the AppId_t, dependencies echo the parent
+   id (proving parent-before-child arg order). */
+
+SteamAPICall_t SteamAPI_ISteamUGC_SetUserItemVote(void *self, PublishedFileId_t id, uint8_t bVoteUp)
+{
+    (void)self; (void)id;
+    return bVoteUp ? 100ULL : 200ULL; /* echo the vote bool */
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_GetUserItemVote(void *self, PublishedFileId_t id)
+{
+    (void)self; (void)id;
+    return 55ULL;
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_AddItemToFavorites(void *self, AppId_t nAppId, PublishedFileId_t id)
+{
+    (void)self; (void)id;
+    return (SteamAPICall_t) nAppId; /* echo the appId arg */
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_RemoveItemFromFavorites(void *self, AppId_t nAppId, PublishedFileId_t id)
+{
+    (void)self; (void)id;
+    return (SteamAPICall_t) nAppId;
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_AddDependency(void *self, PublishedFileId_t parent, PublishedFileId_t child)
+{
+    (void)self; (void)child;
+    return parent; /* echo parent -> proves arg order (parent before child) */
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_RemoveDependency(void *self, PublishedFileId_t parent, PublishedFileId_t child)
+{
+    (void)self; (void)child;
+    return parent;
+}
+
 /* --------------------- New client-facing interfaces (Music, ParentalSettings,
    Screenshots, RemotePlay, Timeline, Input)
 

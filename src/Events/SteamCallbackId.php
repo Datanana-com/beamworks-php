@@ -18,4 +18,9 @@ enum SteamCallbackId: int
     case SteamUGCQueryCompleted = 3401;
     case CreateItemResult = 3403;
     case SubmitItemUpdateResult = 3404;
+    case UserFavoriteItemsListChanged = 3407;
+    case SetUserItemVoteResult = 3408;
+    case GetUserItemVoteResult = 3409;
+    case AddUGCDependencyResult = 3412;
+    case RemoveUGCDependencyResult = 3413;
 }

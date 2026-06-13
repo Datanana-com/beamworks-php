@@ -93,7 +93,7 @@ Implemented interfaces:
 - `Utils`: `getAppId()`, `getIpCountry()`, `isOverlayEnabled()`, `getSteamUiLanguage()`, etc.
 - `RemoteStorage`: `fileWrite()`, `fileRead()` (binary-safe), `getQuota()`, `getFileNameAndSize()`, cloud-enable toggles, etc. (cloud-file subset; Workshop/UGC excluded)
 - `Inventory`: `getAllItems()`, `getResultItems()`, item definitions, `consumeItem()` (result-handle async; no await)
-- `Ugc`: subscribe/unsubscribe, `getSubscribedItems()`, item state/install/download info, `downloadItem()`; catalog query (`createQuery*`, filter setters, `sendQueryUgcRequest()`, `getQueryUgc*()`, `releaseQueryUgcRequest()`); item creation/publishing (`createItem()`, `startItemUpdate()`, `setItem*()`, `setItemTags()`, `submitItemUpdate()`, `getItemUpdateProgress()`)
+- `Ugc`: subscribe/unsubscribe, `getSubscribedItems()`, item state/install/download info, `downloadItem()`; catalog query (`createQuery*`, filter setters, `sendQueryUgcRequest()`, `getQueryUgc*()`, `releaseQueryUgcRequest()`); item creation/publishing (`createItem()`, `startItemUpdate()`, `setItem*()`, `setItemTags()`, `submitItemUpdate()`, `getItemUpdateProgress()`); engagement (`setUserItemVote()`/`getUserItemVote()`, `addItemToFavorites()`/`removeItemFromFavorites()`, `addDependency()`/`removeDependency()`)
 - `Input`: `getConnectedControllers()`, action-set + digital/analog action handles + data, `triggerVibration()`, `setLEDColor()`, `getInputTypeForHandle()`
 - `Screenshots`: `writeScreenshot()`, `addScreenshotToLibrary()`, `triggerScreenshot()`, `hookScreenshots()`, `setLocation()`, `tagUser()`, etc.
 - `Music`: `isPlaying()`, `getPlaybackStatus()`, `play()`/`pause()`/`playNext()`, `setVolume()`/`getVolume()`
@@ -198,7 +198,7 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 **Implemented** (core methods wrapped; not yet full per-interface coverage):
 `User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset),
 `Inventory` (read flow + item definitions + consume; result-handle/callback async, no await),
-`Ugc` (Workshop: subscribe lifecycle + downloads + catalog query + item creation/publishing; engagement ops — votes/favorites/dependencies — deferred),
+`Ugc` (Workshop: subscribe lifecycle + downloads + catalog query + item creation/publishing + engagement — votes/favorites/dependencies; only the niche query getters below remain),
 `Input` (controller core: action sets, digital/analog action data, haptics, LED, input type; glyphs/origins/motion/legacy-haptics deferred),
 `Screenshots`, `Music`, `ParentalSettings` (full surface),
 `RemotePlay` (session info + Remote Play Together invite; avatars/cursor/input-injection deferred),
@@ -206,7 +206,7 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 
 The ~14-interface client-facing target is met — **no new interfaces remain**. Backfill tracks:
 1. Method-level backfill of the partial wrappers as consumers need them (see below).
-2. UGC engagement ops — votes (`SetUserItemVote`/`GetUserItemVote`), favorites, dependencies — plus the per-interface methods deferred above. (Catalog query + item creation/publishing landed in the UGC second pass.)
+2. UGC remaining niche getters — additional-previews, content-descriptors, key-value-tag/children getters, playtime-stats — plus the per-interface methods deferred above. (Catalog query, item creation/publishing, and engagement ops — votes/favorites/dependencies — all landed.)
 
 **Method-level backfill** (separate track from new interfaces): Implemented
 wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps

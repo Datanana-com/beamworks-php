@@ -239,6 +239,12 @@ uint8_t SteamAPI_ISteamUGC_AddItemKeyValueTag(void *self, UGCUpdateHandle_t hand
 uint8_t SteamAPI_ISteamUGC_RemoveItemKeyValueTags(void *self, UGCUpdateHandle_t handle, const char *pchKey);
 SteamAPICall_t SteamAPI_ISteamUGC_SubmitItemUpdate(void *self, UGCUpdateHandle_t handle, const char *pchChangeNote);
 EItemUpdateStatus SteamAPI_ISteamUGC_GetItemUpdateProgress(void *self, UGCUpdateHandle_t handle, uint64_t *punBytesProcessed, uint64_t *punBytesTotal);
+SteamAPICall_t SteamAPI_ISteamUGC_SetUserItemVote(void *self, PublishedFileId_t nPublishedFileID, uint8_t bVoteUp);
+SteamAPICall_t SteamAPI_ISteamUGC_GetUserItemVote(void *self, PublishedFileId_t nPublishedFileID);
+SteamAPICall_t SteamAPI_ISteamUGC_AddItemToFavorites(void *self, AppId_t nAppId, PublishedFileId_t nPublishedFileID);
+SteamAPICall_t SteamAPI_ISteamUGC_RemoveItemFromFavorites(void *self, AppId_t nAppId, PublishedFileId_t nPublishedFileID);
+SteamAPICall_t SteamAPI_ISteamUGC_AddDependency(void *self, PublishedFileId_t nParentPublishedFileID, PublishedFileId_t nChildPublishedFileID);
+SteamAPICall_t SteamAPI_ISteamUGC_RemoveDependency(void *self, PublishedFileId_t nParentPublishedFileID, PublishedFileId_t nChildPublishedFileID);
 
 typedef unsigned long long CSteamID;
 typedef unsigned int ScreenshotHandle;
@@ -846,6 +852,47 @@ describe('Ugc item publishing', function (): void {
             ->and($progress->bytesTotal)->toBe(2048)
             ->and($progress->progressFraction())->toBe(0.25)
             ->and($progress->isUpdating())->toBeTrue();
+    });
+});
+
+describe('Ugc engagement', function (): void {
+    it('setUserItemVote marshals the vote bool and carries SetUserItemVoteResult', function (): void {
+        $ugc = new Ugc($this->ffi);
+
+        $up = $ugc->setUserItemVote(12345, true);
+        $down = $ugc->setUserItemVote(12345, false);
+
+        expect($up->expectedCallbackId)->toBe(3408)
+            ->and($up->callId)->toBe(100)    // shim returns 100 for voteUp=true
+            ->and($down->callId)->toBe(200); // 200 for false
+    });
+
+    it('getUserItemVote carries GetUserItemVoteResult', function (): void {
+        expect((new Ugc($this->ffi))->getUserItemVote(12345)->expectedCallbackId)->toBe(3409);
+    });
+
+    it('add/removeItemFromFavorites forward the appId arg and carry UserFavoriteItemsListChanged', function (): void {
+        $ugc = new Ugc($this->ffi);
+
+        $add = $ugc->addItemToFavorites(480, 12345);
+        $rem = $ugc->removeItemFromFavorites(481, 12345);
+
+        expect($add->expectedCallbackId)->toBe(3407)
+            ->and($add->callId)->toBe(480)   // shim echoes the appId
+            ->and($rem->expectedCallbackId)->toBe(3407)
+            ->and($rem->callId)->toBe(481);
+    });
+
+    it('add/removeDependency pass parent before child and carry the dependency results', function (): void {
+        $ugc = new Ugc($this->ffi);
+
+        $add = $ugc->addDependency(10, 20);
+        $rem = $ugc->removeDependency(11, 21);
+
+        expect($add->expectedCallbackId)->toBe(3412)
+            ->and($add->callId)->toBe(10)    // shim echoes parent -> arg order proof
+            ->and($rem->expectedCallbackId)->toBe(3413)
+            ->and($rem->callId)->toBe(11);
     });
 });
 
