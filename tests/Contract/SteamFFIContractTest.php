@@ -749,6 +749,7 @@ describe('Ugc catalog query', function (): void {
         expect($d->fileName)->toBe('map.bsp');
         expect($d->fileSize)->toBe(2048);
         expect($d->previewFileSize)->toBe(512);
+        expect($d->url)->toBe('http://item/url'); // non-empty sentinel guards the field mapping
         expect($d->votesUp)->toBe(10);
         expect($d->votesDown)->toBe(2);
         expect(round($d->score, 2))->toBe(0.83);
@@ -807,6 +808,7 @@ describe('Ugc item publishing', function (): void {
 
         expect($ugc->setItemTags($h, ['coop', 'pvp']))->toBeTrue(); // exact match the shim checks
         expect($ugc->setItemTags($h, ['solo']))->toBeFalse();        // shim rejects anything else
+        expect($ugc->setItemTags($h, []))->toBeFalse();              // empty list -> null m_ppStrings -> false
     });
 
     it('the string item setters round-trip true', function (): void {

@@ -262,7 +262,10 @@ final class Ugc
 
     /**
      * Query details for a specific set of published-file ids.
-     * An empty list yields an invalid handle (FFI cannot allocate a zero-length array).
+     * An empty list yields an invalid handle without calling Steam:
+     * CreateQueryUGCDetailsRequest is a lookup by explicit id set and requires at
+     * least one id (and FFI cannot allocate the zero-length PublishedFileId_t[0]
+     * buffer it would otherwise need).
      *
      * @param  list<int>  $publishedFileIds
      */
@@ -536,6 +539,9 @@ final class Ugc
      * Marshals a SteamParamStringArray_t: an array of char* plus a count. The
      * per-tag buffers and the pointer array are kept alive for the duration of
      * the (synchronous) call, after which Steam has copied them.
+     *
+     * An empty list passes a null pointer with count 0; Steam rejects that
+     * (returns false) — it does not clear the existing tags.
      *
      * @param  list<string>  $tags
      */

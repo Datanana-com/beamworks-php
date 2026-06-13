@@ -696,7 +696,7 @@ uint8_t SteamAPI_ISteamUGC_GetQueryUGCResult(void *self, UGCQueryHandle_t handle
     strcpy(p->m_pchFileName, "map.bsp");
     p->m_nFileSize = 2048;
     p->m_nPreviewFileSize = 512;
-    p->m_rgchURL[0] = '\0';
+    strcpy(p->m_rgchURL, "http://item/url");
     p->m_unVotesUp = 10;
     p->m_unVotesDown = 2;
     p->m_flScore = 0.83f;

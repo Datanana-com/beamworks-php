@@ -221,7 +221,7 @@ describe('Ugc', function () {
 
         it('createQueryUserUgcRequest forwards the account id, all three enums, and a default page', function () {
             $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_CreateQueryUserUGCRequest' => fn () => 5]);
-            (new Ugc($ffi))->createQueryUserUgcRequest(
+            $handle = (new Ugc($ffi))->createQueryUserUgcRequest(
                 99,
                 EUserUGCList::_Subscribed,
                 EUGCMatchingUGCType::_Items,
@@ -229,6 +229,10 @@ describe('Ugc', function () {
                 480,
                 480,
             );
+
+            expect($handle)->toBeInstanceOf(UgcQueryHandle::class)
+                ->and($handle->value)->toBe(5)
+                ->and($handle->isValid())->toBeTrue();
 
             $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_CreateQueryUserUGCRequest');
             // args: [self, accountId, listType, matchingType, sortOrder, creatorAppId, consumerAppId, page]
@@ -385,16 +389,34 @@ describe('Ugc', function () {
                 ->and($call['args'][2])->toBeNull();
         });
 
-        it('getItemUpdateProgress returns the raw status and byte counters', function () {
-            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetItemUpdateProgress' => fn () => 3]); // UploadingContent
+        it('submitItemUpdate forwards a non-null change note unchanged (not coerced to null)', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_SubmitItemUpdate' => fn () => 7]);
+            (new Ugc($ffi))->submitItemUpdate(new UgcUpdateHandle(99), 'v1.0');
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SubmitItemUpdate');
+            expect($call['args'][2])->toBe('v1.0');
+        });
+
+        it('getItemUpdateProgress returns the raw status and the byte counters via the out-params', function () {
+            // cdataValues feed the two uint64 out-params (processed, total) the mock hands out.
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetItemUpdateProgress' => fn () => 3], [512, 2048]); // UploadingContent
             $progress = (new Ugc($ffi))->getItemUpdateProgress(new UgcUpdateHandle(99));
 
             expect($progress)->toBeInstanceOf(ItemUpdateProgress::class)
                 ->and($progress->status)->toBe(3)
                 ->and($progress->isUpdating())->toBeTrue()
-                ->and($progress->bytesProcessed)->toBe(0)
-                ->and($progress->bytesTotal)->toBe(0)
-                ->and($progress->progressFraction())->toBe(0.0);
+                ->and($progress->bytesProcessed)->toBe(512)
+                ->and($progress->bytesTotal)->toBe(2048)
+                ->and($progress->progressFraction())->toBe(0.25);
+        });
+
+        it('setItemTags returns false for an empty list (null pointer, count 0) without reaching the cast path', function () {
+            $ffi = makeUgcFfi(); // SetItemTags defaults to 0 -> false
+            $result = (new Ugc($ffi))->setItemTags(new UgcUpdateHandle(99), []);
+
+            expect($result)->toBeFalse();
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SetItemTags');
+            expect($call['args'][1])->toBe(99); // handle forwarded; count-0 path took the null branch
         });
     });
 });

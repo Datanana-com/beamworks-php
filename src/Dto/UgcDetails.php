@@ -15,6 +15,8 @@ use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
  * only. $result / $fileType / $visibility are the raw int values of EResult /
  * EWorkshopFileType / ERemoteStoragePublishedFileVisibility. $tags is the raw
  * comma-separated tag list (truncated when $tagsTruncated is true).
+ * $fileSize / $previewFileSize are int32_t (signed); Steam reports non-negative
+ * values — a negative one signals a broken query result.
  */
 final readonly class UgcDetails
 {
