@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\Input;
+use DatananaCom\BeamworksPhp\Api\Inventory;
+use DatananaCom\BeamworksPhp\Api\Music;
+use DatananaCom\BeamworksPhp\Api\ParentalSettings;
+use DatananaCom\BeamworksPhp\Api\RemotePlay;
+use DatananaCom\BeamworksPhp\Api\RemoteStorage;
+use DatananaCom\BeamworksPhp\Api\Screenshots;
+use DatananaCom\BeamworksPhp\Api\Timeline;
+use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
@@ -14,6 +23,7 @@ use DatananaCom\BeamworksPhp\Exception\SteamException;
 use DatananaCom\BeamworksPhp\Exception\SteamInitException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
+use Psr\Log\NullLogger;
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -83,7 +93,48 @@ function makeClient(array $returnMap = [], array &$callCounts = []): SteamClient
 // Tests
 // ---------------------------------------------------------------------------
 
+describe('SteamClient::create()', function () {
+    it('wires injected ffi, dispatcher, and logger without touching SteamFFI::load()', function () {
+        // All three deps supplied -> the ?? fallbacks (incl. SteamFFI::load(),
+        // which needs a real library) are never evaluated.
+        $client = SteamClient::create(new SteamEventDispatcher, makeFfi(), new NullLogger);
+
+        expect($client)->toBeInstanceOf(SteamClient::class)
+            ->and($client->isInitialized())->toBeFalse();
+    });
+});
+
+describe('SteamClient::restartAppIfNecessary()', function () {
+    it('returns false (and does not exit) when Steam reports the app launched correctly', function () {
+        $calls = [];
+        $client = makeClient(['SteamAPI_RestartAppIfNecessary' => 0], $calls);
+
+        expect($client->restartAppIfNecessary(480))->toBeFalse();
+        expect($calls['SteamAPI_RestartAppIfNecessary'] ?? 0)->toBe(1);
+    });
+});
+
 describe('SteamClient::init()', function () {
+    it('writes steam_appid.txt to the CWD when it is absent', function () {
+        $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bw_appid_'.uniqid();
+        mkdir($tmp);
+        $prevCwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $client = makeClient(['SteamAPI_InitFlat' => 0]);
+            $client->init(480);
+
+            $appIdFile = $tmp.DIRECTORY_SEPARATOR.'steam_appid.txt';
+            expect(file_exists($appIdFile))->toBeTrue()
+                ->and(file_get_contents($appIdFile))->toBe('480');
+        } finally {
+            chdir($prevCwd !== false ? $prevCwd : sys_get_temp_dir());
+            @unlink($tmp.DIRECTORY_SEPARATOR.'steam_appid.txt');
+            @rmdir($tmp);
+        }
+    });
+
     it('is idempotent — SteamAPI_InitFlat called only once on double init', function () {
         $calls = [];
         $client = makeClient(['SteamAPI_InitFlat' => 0], $calls);
@@ -286,7 +337,16 @@ describe('SteamClient API wrapper accessors', function () {
             ->and($client->friends())->toBeInstanceOf(Friends::class)
             ->and($client->stats())->toBeInstanceOf(UserStats::class)
             ->and($client->apps())->toBeInstanceOf(Apps::class)
-            ->and($client->utils())->toBeInstanceOf(Utils::class);
+            ->and($client->utils())->toBeInstanceOf(Utils::class)
+            ->and($client->remoteStorage())->toBeInstanceOf(RemoteStorage::class)
+            ->and($client->inventory())->toBeInstanceOf(Inventory::class)
+            ->and($client->music())->toBeInstanceOf(Music::class)
+            ->and($client->timeline())->toBeInstanceOf(Timeline::class)
+            ->and($client->input())->toBeInstanceOf(Input::class)
+            ->and($client->screenshots())->toBeInstanceOf(Screenshots::class)
+            ->and($client->parentalSettings())->toBeInstanceOf(ParentalSettings::class)
+            ->and($client->remotePlay())->toBeInstanceOf(RemotePlay::class)
+            ->and($client->ugc())->toBeInstanceOf(Ugc::class);
     });
 
     it('caches the wrapper instance across calls', function () {

@@ -8,6 +8,7 @@ use DatananaCom\BeamworksPhp\Events\SteamEventDispatcher;
 use DatananaCom\BeamworksPhp\Exception\SteamCallResultException;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\SteamClient;
+use Psr\Log\AbstractLogger;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -515,5 +516,67 @@ describe('SteamClient callback pump — CallResult resolution', function () {
         $client->start(); // 703 for 99999 — must not touch our handle
 
         expect($handle->isReady())->toBeFalse();
+    });
+
+    it('rejects with "empty CallResult payload" when the result size is non-positive', function () {
+        $cfg = (object) [
+            'asyncCall' => 12345,
+            'realCb' => 1101,
+            'cub' => 0, // m_cubParam <= 0 -> char[0] is illegal; treat as failure
+            'getOk' => 1,
+            'failed' => 0,
+            'drained' => false,
+        ];
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher);
+
+        $handle = new CallResultHandle(12345, 1101);
+        $client->registerCallResult($handle);
+
+        $client->start();
+
+        expect($handle->isReady())->toBeTrue();
+
+        $fiber = new Fiber(fn () => $handle->await());
+        expect(fn () => $fiber->start())
+            ->toThrow(SteamCallResultException::class, 'empty CallResult payload');
+    });
+
+    it('logs a warning but still resolves when the envelope callback id mismatches the handle', function () {
+        $cfg = (object) [
+            'asyncCall' => 12345,
+            'realCb' => 9999, // envelope reports 9999...
+            'cub' => 24,
+            'getOk' => 1,
+            'failed' => 0,
+            'drained' => false,
+        ];
+
+        $logger = new class extends AbstractLogger
+        {
+            /** @var list<string> */
+            public array $warnings = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                if ((string) $level === 'warning') {
+                    $this->warnings[] = (string) $message;
+                }
+            }
+        };
+
+        $client = new SteamClient(makeCallResultPumpFfi($cfg), new SteamEventDispatcher, $logger);
+
+        $handle = new CallResultHandle(12345, 1101); // ...but the handle expected 1101
+        $client->registerCallResult($handle);
+
+        $client->start();
+
+        // The SteamAPICall_t match is authoritative, so the handle still resolves.
+        expect($handle->isReady())->toBeTrue()
+            ->and($logger->warnings)->toContain('CallResult callback id mismatch');
+
+        $fiber = new Fiber(fn () => $handle->await());
+        $fiber->start();
+        expect($fiber->isTerminated())->toBeTrue(); // resolved, not rejected
     });
 });

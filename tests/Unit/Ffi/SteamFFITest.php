@@ -19,6 +19,42 @@ function makeTempCdef(string $content = 'typedef int foo;'): string
     return $path;
 }
 
+/** Platform library filename detectLibPath looks for, or null on unsupported OS. */
+function detectedLibName(): ?string
+{
+    return match (strtolower(PHP_OS_FAMILY)) {
+        'windows' => 'steam_api64.dll',
+        'linux' => 'libsteam_api.so',
+        'darwin' => 'libsteam_api.dylib',
+        default => null,
+    };
+}
+
+/** Recursively remove a temp directory tree. */
+function rmTree(string $dir): void
+{
+    if (! is_dir($dir)) {
+        return;
+    }
+    /** @var iterable<SplFileInfo> $it */
+    $it = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+    foreach ($it as $f) {
+        $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+    }
+    rmdir($dir);
+}
+
+/** Invoke the private static SteamFFI::detectLibPath() for a given project root. */
+function invokeDetect(string $projectRoot): ?string
+{
+    // No setAccessible() — reflection can invoke private methods directly since
+    // PHP 8.1, and setAccessible() is deprecated in 8.5.
+    return (new ReflectionMethod(SteamFFI::class, 'detectLibPath'))->invoke(null, $projectRoot);
+}
+
 // ---------------------------------------------------------------------------
 // Setup / teardown
 // ---------------------------------------------------------------------------
@@ -129,6 +165,92 @@ describe('SteamFFI::load()', function (): void {
             }
         }
     })->skip('Requires absence of generated/bin/ and real FFI extension; run manually');
+
+    it('throws SteamCdefException when the preprocessed cdef still contains C++ syntax', function (): void {
+        $cdef = makeTempCdef("class Foo { int x; };\n");
+        $this->tempFiles[] = $cdef;
+
+        // The lib path only needs to exist (resolveLibPath file_exists-checks it);
+        // validation throws before FFI::cdef is ever reached, so __FILE__ suffices.
+        expect(fn () => SteamFFI::load($cdef, __FILE__))
+            ->toThrow(SteamCdefException::class, 'cdef contains C++ syntax');
+    });
+
+    it('falls back to the bundled generated cdef when no cdef path is given', function (): void {
+        // null cdef -> default generated/steam_api.cdef.h (ships in the repo); the
+        // explicit missing lib then fails at lib resolution, after the default-cdef
+        // branch has executed.
+        expect(fn () => SteamFFI::load(null, '/nonexistent/libsteam_api.so'))
+            ->toThrow(SteamLibraryNotFoundException::class);
+    });
+
+});
+
+describe('SteamFFI instance buffers', function (): void {
+
+    it('readBytes returns an empty string for a non-positive length without touching the buffer', function (): void {
+        $ffi = SteamFFI::wrap(FFI::cdef('typedef int beamworks_dummy_t;'));
+
+        expect($ffi->readBytes(null, 0))->toBe('')
+            ->and($ffi->readBytes(null, -5))->toBe('');
+    });
+
+});
+
+describe('SteamFFI library auto-detection', function (): void {
+
+    it('finds the library under generated/bin first', function (): void {
+        $lib = detectedLibName();
+        if ($lib === null) {
+            test()->markTestSkipped('Unsupported OS for library auto-detection');
+        }
+
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bw_gen_'.uniqid();
+        mkdir($root.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'bin', 0777, true);
+        $expected = $root.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.'bin'.DIRECTORY_SEPARATOR.$lib;
+        touch($expected);
+
+        try {
+            expect(invokeDetect($root))->toBe($expected);
+        } finally {
+            rmTree($root);
+        }
+    });
+
+    it('falls back to the consumer project root (the vendor/ parent) when generated/bin is empty', function (): void {
+        $lib = detectedLibName();
+        if ($lib === null) {
+            test()->markTestSkipped('Unsupported OS for library auto-detection');
+        }
+
+        // Standard Composer layout: <consumerRoot>/vendor/datanana-com/beamworks-php
+        $consumerRoot = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bw_consumer_'.uniqid();
+        $pkgRoot = $consumerRoot.'/vendor/datanana-com/beamworks-php';
+        mkdir($pkgRoot, 0777, true);
+        $expected = $consumerRoot.DIRECTORY_SEPARATOR.$lib;
+        touch($expected); // dropped next to the consumer's composer.json
+
+        try {
+            expect(invokeDetect($pkgRoot))->toBe($expected);
+        } finally {
+            rmTree($consumerRoot);
+        }
+    });
+
+    it('returns null when no library is present anywhere', function (): void {
+        if (detectedLibName() === null) {
+            test()->markTestSkipped('Unsupported OS for library auto-detection');
+        }
+
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bw_empty_'.uniqid();
+        mkdir($root, 0777, true);
+
+        try {
+            expect(invokeDetect($root))->toBeNull();
+        } finally {
+            rmTree($root);
+        }
+    });
 
 });
 
