@@ -602,6 +602,106 @@ void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend)
     (void)bSuspend;
 }
 
+/* --------------------- New client-facing interfaces (Music, ParentalSettings,
+   Screenshots, RemotePlay, Timeline, Input)
+
+   Deterministic fakes for the contract suite. Accessor bodies live in the
+   accessor-stub block below; only the ISteam* methods are defined here. */
+
+typedef unsigned long long CSteamID;
+typedef unsigned int ScreenshotHandle;
+typedef unsigned int RemotePlaySessionID_t;
+typedef int ESteamDeviceFormFactor;
+typedef unsigned long long TimelineEventHandle_t;
+typedef unsigned long long InputHandle_t;
+typedef unsigned long long InputActionSetHandle_t;
+typedef unsigned long long InputDigitalActionHandle_t;
+typedef unsigned long long InputAnalogActionHandle_t;
+typedef int ESteamInputType;
+typedef struct { uint8_t bState; uint8_t bActive; } InputDigitalActionData_t;
+typedef struct { int32_t eMode; float x; float y; uint8_t bActive; } InputAnalogActionData_t;
+
+/* --- ISteamMusic --- */
+uint8_t SteamAPI_ISteamMusic_BIsEnabled(void *self) { (void)self; return 1; }
+uint8_t SteamAPI_ISteamMusic_BIsPlaying(void *self) { (void)self; return 1; }
+int SteamAPI_ISteamMusic_GetPlaybackStatus(void *self) { (void)self; return 1; } /* AudioPlayback_Playing */
+void SteamAPI_ISteamMusic_Play(void *self) { (void)self; }
+void SteamAPI_ISteamMusic_Pause(void *self) { (void)self; }
+void SteamAPI_ISteamMusic_PlayPrevious(void *self) { (void)self; }
+void SteamAPI_ISteamMusic_PlayNext(void *self) { (void)self; }
+void SteamAPI_ISteamMusic_SetVolume(void *self, float flVolume) { (void)self; (void)flVolume; }
+float SteamAPI_ISteamMusic_GetVolume(void *self) { (void)self; return 0.5f; }
+
+/* --- ISteamParentalSettings --- */
+uint8_t SteamAPI_ISteamParentalSettings_BIsParentalLockEnabled(void *self) { (void)self; return 1; }
+uint8_t SteamAPI_ISteamParentalSettings_BIsParentalLockLocked(void *self) { (void)self; return 0; }
+uint8_t SteamAPI_ISteamParentalSettings_BIsAppBlocked(void *self, uint32_t nAppID) { (void)self; return nAppID == 12345 ? 1 : 0; }
+uint8_t SteamAPI_ISteamParentalSettings_BIsAppInBlockList(void *self, uint32_t nAppID) { (void)self; return nAppID == 12345 ? 1 : 0; }
+uint8_t SteamAPI_ISteamParentalSettings_BIsFeatureBlocked(void *self, int eFeature) { (void)self; return eFeature == 2 ? 1 : 0; }
+uint8_t SteamAPI_ISteamParentalSettings_BIsFeatureInBlockList(void *self, int eFeature) { (void)self; return eFeature == 2 ? 1 : 0; }
+
+/* --- ISteamScreenshots --- */
+ScreenshotHandle SteamAPI_ISteamScreenshots_WriteScreenshot(void *self, void *pubRGB, uint32_t cubRGB, int nWidth, int nHeight) { (void)self; (void)pubRGB; (void)cubRGB; (void)nWidth; (void)nHeight; return 7; }
+ScreenshotHandle SteamAPI_ISteamScreenshots_AddScreenshotToLibrary(void *self, const char *pchFilename, const char *pchThumbnailFilename, int nWidth, int nHeight) { (void)self; (void)pchFilename; (void)pchThumbnailFilename; (void)nWidth; (void)nHeight; return 8; }
+void SteamAPI_ISteamScreenshots_TriggerScreenshot(void *self) { (void)self; }
+void SteamAPI_ISteamScreenshots_HookScreenshots(void *self, uint8_t bHook) { (void)self; (void)bHook; }
+uint8_t SteamAPI_ISteamScreenshots_IsScreenshotsHooked(void *self) { (void)self; return 1; }
+uint8_t SteamAPI_ISteamScreenshots_SetLocation(void *self, ScreenshotHandle hScreenshot, const char *pchLocation) { (void)self; (void)pchLocation; return hScreenshot == 7 ? 1 : 0; }
+uint8_t SteamAPI_ISteamScreenshots_TagUser(void *self, ScreenshotHandle hScreenshot, CSteamID steamID) { (void)self; (void)hScreenshot; return steamID == 76561198000000001ULL ? 1 : 0; }
+uint8_t SteamAPI_ISteamScreenshots_TagPublishedFile(void *self, ScreenshotHandle hScreenshot, PublishedFileId_t unPublishedFileID) { (void)self; (void)hScreenshot; (void)unPublishedFileID; return 1; }
+ScreenshotHandle SteamAPI_ISteamScreenshots_AddVRScreenshotToLibrary(void *self, int eType, const char *pchFilename, const char *pchVRFilename) { (void)self; (void)eType; (void)pchFilename; (void)pchVRFilename; return 9; }
+
+/* --- ISteamRemotePlay --- */
+uint32_t SteamAPI_ISteamRemotePlay_GetSessionCount(void *self) { (void)self; return 2; }
+RemotePlaySessionID_t SteamAPI_ISteamRemotePlay_GetSessionID(void *self, int iSessionIndex) { (void)self; return (RemotePlaySessionID_t)(100 + iSessionIndex); }
+CSteamID SteamAPI_ISteamRemotePlay_GetSessionSteamID(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 76561198000000001ULL; }
+const char *SteamAPI_ISteamRemotePlay_GetSessionClientName(void *self, RemotePlaySessionID_t unSessionID) { (void)self; return (unSessionID == 100 || unSessionID == 101) ? "MyPhone" : NULL; }
+ESteamDeviceFormFactor SteamAPI_ISteamRemotePlay_GetSessionClientFormFactor(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 1; } /* Phone */
+uint8_t SteamAPI_ISteamRemotePlay_BGetSessionClientResolution(void *self, RemotePlaySessionID_t unSessionID, int *pnResolutionX, int *pnResolutionY) { (void)self; (void)unSessionID; if (pnResolutionX) *pnResolutionX = 1920; if (pnResolutionY) *pnResolutionY = 1080; return 1; }
+uint8_t SteamAPI_ISteamRemotePlay_BSessionRemotePlayTogether(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 1; }
+uint8_t SteamAPI_ISteamRemotePlay_ShowRemotePlayTogetherUI(void *self) { (void)self; return 1; }
+uint8_t SteamAPI_ISteamRemotePlay_BSendRemotePlayTogetherInvite(void *self, CSteamID steamIDFriend) { (void)self; return steamIDFriend == 76561198000000001ULL ? 1 : 0; }
+
+/* --- ISteamTimeline --- */
+TimelineEventHandle_t SteamAPI_ISteamTimeline_AddInstantaneousTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unIconPriority, float flStartOffsetSeconds, int ePossibleClip) { (void)self; (void)pchTitle; (void)pchDescription; (void)pchIcon; (void)unIconPriority; (void)flStartOffsetSeconds; (void)ePossibleClip; return 0x8000000000000001ULL; }
+TimelineEventHandle_t SteamAPI_ISteamTimeline_AddRangeTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unIconPriority, float flStartOffsetSeconds, float flDuration, int ePossibleClip) { (void)self; (void)pchTitle; (void)pchDescription; (void)pchIcon; (void)unIconPriority; (void)flStartOffsetSeconds; (void)flDuration; (void)ePossibleClip; return 2; }
+TimelineEventHandle_t SteamAPI_ISteamTimeline_StartRangeTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unPriority, float flStartOffsetSeconds, int ePossibleClip) { (void)self; (void)pchTitle; (void)pchDescription; (void)pchIcon; (void)unPriority; (void)flStartOffsetSeconds; (void)ePossibleClip; return 3; }
+void SteamAPI_ISteamTimeline_SetTimelineGameMode(void *self, int eMode) { (void)self; (void)eMode; }
+void SteamAPI_ISteamTimeline_SetTimelineTooltip(void *self, const char *pchDescription, float flTimeDelta) { (void)self; (void)pchDescription; (void)flTimeDelta; }
+void SteamAPI_ISteamTimeline_ClearTimelineTooltip(void *self, float flTimeDelta) { (void)self; (void)flTimeDelta; }
+void SteamAPI_ISteamTimeline_UpdateRangeTimelineEvent(void *self, TimelineEventHandle_t ulEvent, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unPriority, int ePossibleClip) { (void)self; (void)ulEvent; (void)pchTitle; (void)pchDescription; (void)pchIcon; (void)unPriority; (void)ePossibleClip; }
+void SteamAPI_ISteamTimeline_EndRangeTimelineEvent(void *self, TimelineEventHandle_t ulEvent, float flEndOffsetSeconds) { (void)self; (void)ulEvent; (void)flEndOffsetSeconds; }
+void SteamAPI_ISteamTimeline_RemoveTimelineEvent(void *self, TimelineEventHandle_t ulEvent) { (void)self; (void)ulEvent; }
+void SteamAPI_ISteamTimeline_StartGamePhase(void *self) { (void)self; }
+void SteamAPI_ISteamTimeline_EndGamePhase(void *self) { (void)self; }
+void SteamAPI_ISteamTimeline_SetGamePhaseID(void *self, const char *pchPhaseID) { (void)self; (void)pchPhaseID; }
+void SteamAPI_ISteamTimeline_AddGamePhaseTag(void *self, const char *pchTagName, const char *pchTagIcon, const char *pchTagGroup, uint32_t unPriority) { (void)self; (void)pchTagName; (void)pchTagIcon; (void)pchTagGroup; (void)unPriority; }
+void SteamAPI_ISteamTimeline_SetGamePhaseAttribute(void *self, const char *pchAttributeGroup, const char *pchAttributeValue, uint32_t unPriority) { (void)self; (void)pchAttributeGroup; (void)pchAttributeValue; (void)unPriority; }
+void SteamAPI_ISteamTimeline_OpenOverlayToGamePhase(void *self, const char *pchPhaseID) { (void)self; (void)pchPhaseID; }
+void SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent(void *self, TimelineEventHandle_t ulEvent) { (void)self; (void)ulEvent; }
+
+/* --- ISteamInput --- */
+uint8_t SteamAPI_ISteamInput_Init(void *self, uint8_t bExplicitlyCallRunFrame) { (void)self; (void)bExplicitlyCallRunFrame; return 1; }
+uint8_t SteamAPI_ISteamInput_Shutdown(void *self) { (void)self; return 1; }
+void SteamAPI_ISteamInput_RunFrame(void *self, uint8_t bReservedValue) { (void)self; (void)bReservedValue; }
+uint8_t SteamAPI_ISteamInput_SetInputActionManifestFilePath(void *self, const char *pchInputActionManifestAbsolutePath) { (void)self; (void)pchInputActionManifestAbsolutePath; return 1; }
+uint8_t SteamAPI_ISteamInput_BNewDataAvailable(void *self) { (void)self; return 1; }
+int SteamAPI_ISteamInput_GetConnectedControllers(void *self, InputHandle_t *handlesOut) { (void)self; if (handlesOut) { handlesOut[0] = 0x8000000000000001ULL; handlesOut[1] = 2ULL; } return 2; }
+InputActionSetHandle_t SteamAPI_ISteamInput_GetActionSetHandle(void *self, const char *pszActionSetName) { (void)self; (void)pszActionSetName; return 1001ULL; }
+void SteamAPI_ISteamInput_ActivateActionSet(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle) { (void)self; (void)inputHandle; (void)actionSetHandle; }
+InputActionSetHandle_t SteamAPI_ISteamInput_GetCurrentActionSet(void *self, InputHandle_t inputHandle) { (void)self; (void)inputHandle; return 1001ULL; }
+void SteamAPI_ISteamInput_ActivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle) { (void)self; (void)inputHandle; (void)actionSetLayerHandle; }
+void SteamAPI_ISteamInput_DeactivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle) { (void)self; (void)inputHandle; (void)actionSetLayerHandle; }
+void SteamAPI_ISteamInput_DeactivateAllActionSetLayers(void *self, InputHandle_t inputHandle) { (void)self; (void)inputHandle; }
+InputDigitalActionHandle_t SteamAPI_ISteamInput_GetDigitalActionHandle(void *self, const char *pszActionName) { (void)self; (void)pszActionName; return 2002ULL; }
+InputDigitalActionData_t SteamAPI_ISteamInput_GetDigitalActionData(void *self, InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle) { (void)self; (void)inputHandle; (void)digitalActionHandle; InputDigitalActionData_t d; d.bState = 1; d.bActive = 1; return d; }
+InputAnalogActionHandle_t SteamAPI_ISteamInput_GetAnalogActionHandle(void *self, const char *pszActionName) { (void)self; (void)pszActionName; return 3003ULL; }
+InputAnalogActionData_t SteamAPI_ISteamInput_GetAnalogActionData(void *self, InputHandle_t inputHandle, InputAnalogActionHandle_t analogActionHandle) { (void)self; (void)inputHandle; (void)analogActionHandle; InputAnalogActionData_t d; d.eMode = 1; d.x = 0.5f; d.y = -0.25f; d.bActive = 1; return d; }
+void SteamAPI_ISteamInput_TriggerVibration(void *self, InputHandle_t inputHandle, unsigned short usLeftSpeed, unsigned short usRightSpeed) { (void)self; (void)inputHandle; (void)usLeftSpeed; (void)usRightSpeed; }
+void SteamAPI_ISteamInput_SetLEDColor(void *self, InputHandle_t inputHandle, uint8_t nColorR, uint8_t nColorG, uint8_t nColorB, unsigned int nFlags) { (void)self; (void)inputHandle; (void)nColorR; (void)nColorG; (void)nColorB; (void)nFlags; }
+ESteamInputType SteamAPI_ISteamInput_GetInputTypeForHandle(void *self, InputHandle_t inputHandle) { (void)self; (void)inputHandle; return 1; }
+uint8_t SteamAPI_ISteamInput_ShowBindingPanel(void *self, InputHandle_t inputHandle) { (void)self; (void)inputHandle; return 1; }
+
 /* ----------------------------------------------------------- Accessor stubs (all interfaces) */
 
 void *SteamAPI_SteamUtils_v010(void)                              { return &_fake_self; }

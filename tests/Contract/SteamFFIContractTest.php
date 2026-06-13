@@ -15,15 +15,29 @@ declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\Input;
 use DatananaCom\BeamworksPhp\Api\Inventory;
+use DatananaCom\BeamworksPhp\Api\Music;
+use DatananaCom\BeamworksPhp\Api\ParentalSettings;
+use DatananaCom\BeamworksPhp\Api\RemotePlay;
 use DatananaCom\BeamworksPhp\Api\RemoteStorage;
+use DatananaCom\BeamworksPhp\Api\Screenshots;
+use DatananaCom\BeamworksPhp\Api\Timeline;
 use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
+use DatananaCom\BeamworksPhp\Dto\ScreenshotHandle;
+use DatananaCom\BeamworksPhp\Dto\SteamId;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
+use DatananaCom\BeamworksPhp\Generated\AudioPlayback_Status;
+use DatananaCom\BeamworksPhp\Generated\EParentalFeature;
 use DatananaCom\BeamworksPhp\Generated\EResult;
+use DatananaCom\BeamworksPhp\Generated\ESteamDeviceFormFactor;
+use DatananaCom\BeamworksPhp\Generated\ESteamInputType;
+use DatananaCom\BeamworksPhp\Generated\ETimelineEventClipPriority;
+use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
 
 /**
  * Minimal cdef string containing only the functions the fake shim exports.
@@ -140,6 +154,100 @@ uint8_t SteamAPI_ISteamUGC_GetItemInstallInfo(void *self, PublishedFileId_t nPub
 uint8_t SteamAPI_ISteamUGC_GetItemDownloadInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punBytesDownloaded, uint64_t *punBytesTotal);
 uint8_t SteamAPI_ISteamUGC_DownloadItem(void *self, PublishedFileId_t nPublishedFileID, uint8_t bHighPriority);
 void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend);
+
+typedef unsigned long long CSteamID;
+typedef unsigned int ScreenshotHandle;
+typedef unsigned int RemotePlaySessionID_t;
+typedef int ESteamDeviceFormFactor;
+typedef unsigned long long TimelineEventHandle_t;
+typedef unsigned long long InputHandle_t;
+typedef unsigned long long InputActionSetHandle_t;
+typedef unsigned long long InputDigitalActionHandle_t;
+typedef unsigned long long InputAnalogActionHandle_t;
+typedef int ESteamInputType;
+typedef struct { uint8_t bState; uint8_t bActive; } InputDigitalActionData_t;
+typedef struct { int32_t eMode; float x; float y; uint8_t bActive; } InputAnalogActionData_t;
+
+void *SteamAPI_SteamMusic_v001(void);
+uint8_t SteamAPI_ISteamMusic_BIsEnabled(void *self);
+uint8_t SteamAPI_ISteamMusic_BIsPlaying(void *self);
+int SteamAPI_ISteamMusic_GetPlaybackStatus(void *self);
+void SteamAPI_ISteamMusic_Play(void *self);
+void SteamAPI_ISteamMusic_Pause(void *self);
+void SteamAPI_ISteamMusic_PlayPrevious(void *self);
+void SteamAPI_ISteamMusic_PlayNext(void *self);
+void SteamAPI_ISteamMusic_SetVolume(void *self, float flVolume);
+float SteamAPI_ISteamMusic_GetVolume(void *self);
+
+void *SteamAPI_SteamParentalSettings_v001(void);
+uint8_t SteamAPI_ISteamParentalSettings_BIsParentalLockEnabled(void *self);
+uint8_t SteamAPI_ISteamParentalSettings_BIsParentalLockLocked(void *self);
+uint8_t SteamAPI_ISteamParentalSettings_BIsAppBlocked(void *self, uint32_t nAppID);
+uint8_t SteamAPI_ISteamParentalSettings_BIsAppInBlockList(void *self, uint32_t nAppID);
+uint8_t SteamAPI_ISteamParentalSettings_BIsFeatureBlocked(void *self, int eFeature);
+uint8_t SteamAPI_ISteamParentalSettings_BIsFeatureInBlockList(void *self, int eFeature);
+
+void *SteamAPI_SteamScreenshots_v003(void);
+ScreenshotHandle SteamAPI_ISteamScreenshots_WriteScreenshot(void *self, void *pubRGB, uint32_t cubRGB, int nWidth, int nHeight);
+ScreenshotHandle SteamAPI_ISteamScreenshots_AddScreenshotToLibrary(void *self, const char *pchFilename, const char *pchThumbnailFilename, int nWidth, int nHeight);
+void SteamAPI_ISteamScreenshots_TriggerScreenshot(void *self);
+void SteamAPI_ISteamScreenshots_HookScreenshots(void *self, uint8_t bHook);
+uint8_t SteamAPI_ISteamScreenshots_IsScreenshotsHooked(void *self);
+uint8_t SteamAPI_ISteamScreenshots_SetLocation(void *self, ScreenshotHandle hScreenshot, const char *pchLocation);
+uint8_t SteamAPI_ISteamScreenshots_TagUser(void *self, ScreenshotHandle hScreenshot, CSteamID steamID);
+uint8_t SteamAPI_ISteamScreenshots_TagPublishedFile(void *self, ScreenshotHandle hScreenshot, PublishedFileId_t unPublishedFileID);
+ScreenshotHandle SteamAPI_ISteamScreenshots_AddVRScreenshotToLibrary(void *self, int eType, const char *pchFilename, const char *pchVRFilename);
+
+void *SteamAPI_SteamRemotePlay_v004(void);
+uint32_t SteamAPI_ISteamRemotePlay_GetSessionCount(void *self);
+RemotePlaySessionID_t SteamAPI_ISteamRemotePlay_GetSessionID(void *self, int iSessionIndex);
+CSteamID SteamAPI_ISteamRemotePlay_GetSessionSteamID(void *self, RemotePlaySessionID_t unSessionID);
+const char *SteamAPI_ISteamRemotePlay_GetSessionClientName(void *self, RemotePlaySessionID_t unSessionID);
+ESteamDeviceFormFactor SteamAPI_ISteamRemotePlay_GetSessionClientFormFactor(void *self, RemotePlaySessionID_t unSessionID);
+uint8_t SteamAPI_ISteamRemotePlay_BGetSessionClientResolution(void *self, RemotePlaySessionID_t unSessionID, int *pnResolutionX, int *pnResolutionY);
+uint8_t SteamAPI_ISteamRemotePlay_BSessionRemotePlayTogether(void *self, RemotePlaySessionID_t unSessionID);
+uint8_t SteamAPI_ISteamRemotePlay_ShowRemotePlayTogetherUI(void *self);
+uint8_t SteamAPI_ISteamRemotePlay_BSendRemotePlayTogetherInvite(void *self, CSteamID steamIDFriend);
+
+void *SteamAPI_SteamTimeline_v004(void);
+void SteamAPI_ISteamTimeline_SetTimelineGameMode(void *self, int eMode);
+void SteamAPI_ISteamTimeline_SetTimelineTooltip(void *self, const char *pchDescription, float flTimeDelta);
+void SteamAPI_ISteamTimeline_ClearTimelineTooltip(void *self, float flTimeDelta);
+TimelineEventHandle_t SteamAPI_ISteamTimeline_AddInstantaneousTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unIconPriority, float flStartOffsetSeconds, int ePossibleClip);
+TimelineEventHandle_t SteamAPI_ISteamTimeline_AddRangeTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unIconPriority, float flStartOffsetSeconds, float flDuration, int ePossibleClip);
+TimelineEventHandle_t SteamAPI_ISteamTimeline_StartRangeTimelineEvent(void *self, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unPriority, float flStartOffsetSeconds, int ePossibleClip);
+void SteamAPI_ISteamTimeline_UpdateRangeTimelineEvent(void *self, TimelineEventHandle_t ulEvent, const char *pchTitle, const char *pchDescription, const char *pchIcon, uint32_t unPriority, int ePossibleClip);
+void SteamAPI_ISteamTimeline_EndRangeTimelineEvent(void *self, TimelineEventHandle_t ulEvent, float flEndOffsetSeconds);
+void SteamAPI_ISteamTimeline_RemoveTimelineEvent(void *self, TimelineEventHandle_t ulEvent);
+void SteamAPI_ISteamTimeline_StartGamePhase(void *self);
+void SteamAPI_ISteamTimeline_EndGamePhase(void *self);
+void SteamAPI_ISteamTimeline_SetGamePhaseID(void *self, const char *pchPhaseID);
+void SteamAPI_ISteamTimeline_AddGamePhaseTag(void *self, const char *pchTagName, const char *pchTagIcon, const char *pchTagGroup, uint32_t unPriority);
+void SteamAPI_ISteamTimeline_SetGamePhaseAttribute(void *self, const char *pchAttributeGroup, const char *pchAttributeValue, uint32_t unPriority);
+void SteamAPI_ISteamTimeline_OpenOverlayToGamePhase(void *self, const char *pchPhaseID);
+void SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent(void *self, TimelineEventHandle_t ulEvent);
+
+void *SteamAPI_SteamInput_v006(void);
+uint8_t SteamAPI_ISteamInput_Init(void *self, uint8_t bExplicitlyCallRunFrame);
+uint8_t SteamAPI_ISteamInput_Shutdown(void *self);
+void SteamAPI_ISteamInput_RunFrame(void *self, uint8_t bReservedValue);
+uint8_t SteamAPI_ISteamInput_SetInputActionManifestFilePath(void *self, const char *pchInputActionManifestAbsolutePath);
+uint8_t SteamAPI_ISteamInput_BNewDataAvailable(void *self);
+int SteamAPI_ISteamInput_GetConnectedControllers(void *self, InputHandle_t *handlesOut);
+InputActionSetHandle_t SteamAPI_ISteamInput_GetActionSetHandle(void *self, const char *pszActionSetName);
+void SteamAPI_ISteamInput_ActivateActionSet(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle);
+InputActionSetHandle_t SteamAPI_ISteamInput_GetCurrentActionSet(void *self, InputHandle_t inputHandle);
+void SteamAPI_ISteamInput_ActivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle);
+void SteamAPI_ISteamInput_DeactivateActionSetLayer(void *self, InputHandle_t inputHandle, InputActionSetHandle_t actionSetLayerHandle);
+void SteamAPI_ISteamInput_DeactivateAllActionSetLayers(void *self, InputHandle_t inputHandle);
+InputDigitalActionHandle_t SteamAPI_ISteamInput_GetDigitalActionHandle(void *self, const char *pszActionName);
+InputDigitalActionData_t SteamAPI_ISteamInput_GetDigitalActionData(void *self, InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle);
+InputAnalogActionHandle_t SteamAPI_ISteamInput_GetAnalogActionHandle(void *self, const char *pszActionName);
+InputAnalogActionData_t SteamAPI_ISteamInput_GetAnalogActionData(void *self, InputHandle_t inputHandle, InputAnalogActionHandle_t analogActionHandle);
+void SteamAPI_ISteamInput_TriggerVibration(void *self, InputHandle_t inputHandle, unsigned short usLeftSpeed, unsigned short usRightSpeed);
+void SteamAPI_ISteamInput_SetLEDColor(void *self, InputHandle_t inputHandle, uint8_t nColorR, uint8_t nColorG, uint8_t nColorB, unsigned int nFlags);
+ESteamInputType SteamAPI_ISteamInput_GetInputTypeForHandle(void *self, InputHandle_t inputHandle);
+uint8_t SteamAPI_ISteamInput_ShowBindingPanel(void *self, InputHandle_t inputHandle);
 CDEF;
 }
 
@@ -504,5 +612,222 @@ describe('Ugc', function (): void {
     it('unsubscribeItem returns a CallResultHandle carrying the unsubscribe callback id', function (): void {
         $handle = (new Ugc($this->ffi))->unsubscribeItem(12345);
         expect($handle->expectedCallbackId)->toBe(1315);
+    });
+});
+
+describe('Music', function (): void {
+    it('isEnabled() / isPlaying() return true', function (): void {
+        $music = new Music($this->ffi);
+        expect($music->isEnabled())->toBeTrue();
+        expect($music->isPlaying())->toBeTrue();
+    });
+
+    it('getPlaybackStatus() decodes to AudioPlayback_Playing', function (): void {
+        $music = new Music($this->ffi);
+        expect($music->getPlaybackStatus())->toBe(AudioPlayback_Status::AudioPlayback_Playing);
+    });
+
+    it('getVolume() round-trips 0.5', function (): void {
+        $music = new Music($this->ffi);
+        expect($music->getVolume())->toBe(0.5);
+    });
+
+    it('the void transport controls do not throw', function (): void {
+        $music = new Music($this->ffi);
+        $music->play();
+        $music->pause();
+        $music->playPrevious();
+        $music->playNext();
+        $music->setVolume(0.75);
+        expect(true)->toBeTrue();
+    });
+});
+
+describe('ParentalSettings', function (): void {
+    it('reports lock enabled but not locked', function (): void {
+        $ps = new ParentalSettings($this->ffi);
+        expect($ps->isParentalLockEnabled())->toBeTrue();
+        expect($ps->isParentalLockLocked())->toBeFalse();
+    });
+
+    it('isAppBlocked()/isAppInBlockList() match the blocked app id', function (): void {
+        $ps = new ParentalSettings($this->ffi);
+        expect($ps->isAppBlocked(12345))->toBeTrue();
+        expect($ps->isAppBlocked(1))->toBeFalse();
+        expect($ps->isAppInBlockList(12345))->toBeTrue();
+    });
+
+    it('isFeatureBlocked() decodes the EParentalFeature enum arg', function (): void {
+        $ps = new ParentalSettings($this->ffi);
+        expect($ps->isFeatureBlocked(EParentalFeature::EFeatureCommunity))->toBeTrue();
+        expect($ps->isFeatureBlocked(EParentalFeature::EFeatureStore))->toBeFalse();
+        expect($ps->isFeatureInBlockList(EParentalFeature::EFeatureCommunity))->toBeTrue();
+    });
+});
+
+describe('Screenshots', function (): void {
+    it('writeScreenshot() returns a valid ScreenshotHandle', function (): void {
+        $sc = new Screenshots($this->ffi);
+        $handle = $sc->writeScreenshot('rgb-bytes', 16, 16);
+        expect($handle->handle)->toBe(7);
+        expect($handle->isValid())->toBeTrue();
+    });
+
+    it('addScreenshotToLibrary() returns handle 8', function (): void {
+        $sc = new Screenshots($this->ffi);
+        expect($sc->addScreenshotToLibrary('a.png', 't.png', 16, 16)->handle)->toBe(8);
+    });
+
+    it('addVRScreenshotToLibrary() returns handle 9', function (): void {
+        $sc = new Screenshots($this->ffi);
+        expect($sc->addVRScreenshotToLibrary(0, 'a.png', 'vr.png')->handle)->toBe(9);
+    });
+
+    it('isScreenshotsHooked() returns true', function (): void {
+        $sc = new Screenshots($this->ffi);
+        expect($sc->isScreenshotsHooked())->toBeTrue();
+    });
+
+    it('setLocation()/tagUser()/tagPublishedFile() round-trip the handle + args', function (): void {
+        $sc = new Screenshots($this->ffi);
+        $handle = new ScreenshotHandle(7);
+        expect($sc->setLocation($handle, 'level1'))->toBeTrue();
+        expect($sc->tagUser($handle, new SteamId(76561198000000001)))->toBeTrue();
+        expect($sc->tagPublishedFile($handle, 999))->toBeTrue();
+    });
+
+    it('triggerScreenshot()/hookScreenshots() do not throw', function (): void {
+        $sc = new Screenshots($this->ffi);
+        $sc->triggerScreenshot();
+        $sc->hookScreenshots(true);
+        expect(true)->toBeTrue();
+    });
+});
+
+describe('RemotePlay', function (): void {
+    it('getSessionCount()/getSessionId()/getSessionIds() round-trip', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        expect($rp->getSessionCount())->toBe(2);
+        expect($rp->getSessionId(0))->toBe(100);
+        expect($rp->getSessionIds())->toBe([100, 101]);
+    });
+
+    it('getSessionSteamId() returns the session player SteamId', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        expect($rp->getSessionSteamId(100)->value)->toBe(76561198000000001);
+    });
+
+    it('getSessionClientName() returns the device name, or "" for an invalid session', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        expect($rp->getSessionClientName(100))->toBe('MyPhone');
+        // Steam hands back a NULL char* for an unknown session; the wrapper must
+        // not feed that to FFI::string() (a NULL-deref fatal) — it returns ''.
+        expect($rp->getSessionClientName(999))->toBe('');
+    });
+
+    it('getSessionClientFormFactor() decodes to ESteamDeviceFormFactor::Phone', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        expect($rp->getSessionClientFormFactor(100))->toBe(ESteamDeviceFormFactor::Phone);
+    });
+
+    it('getSessionClientResolution() returns 1920x1080 via two out-params', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        $res = $rp->getSessionClientResolution(100);
+        expect($res?->width)->toBe(1920);
+        expect($res?->height)->toBe(1080);
+    });
+
+    it('together helpers round-trip', function (): void {
+        $rp = new RemotePlay($this->ffi);
+        expect($rp->isSessionRemotePlayTogether(100))->toBeTrue();
+        expect($rp->showRemotePlayTogetherUI())->toBeTrue();
+        expect($rp->sendRemotePlayTogetherInvite(new SteamId(76561198000000001)))->toBeTrue();
+    });
+});
+
+describe('Timeline', function (): void {
+    it('addInstantaneousEvent() returns a high-bit uint64 handle (wraparound)', function (): void {
+        $tl = new Timeline($this->ffi);
+        $handle = $tl->addInstantaneousEvent('t', 'd', 'i', 1, 0.0, ETimelineEventClipPriority::_Standard);
+        expect($handle)->toBe(PHP_INT_MIN + 1);
+    });
+
+    it('addRangeEvent()/startRangeEvent() return their handles', function (): void {
+        $tl = new Timeline($this->ffi);
+        expect($tl->addRangeEvent('t', 'd', 'i', 1, 0.0, 5.0, ETimelineEventClipPriority::_Standard))->toBe(2);
+        expect($tl->startRangeEvent('t', 'd', 'i', 1, 0.0, ETimelineEventClipPriority::_Standard))->toBe(3);
+    });
+
+    it('game-mode, phase, tag, attribute and overlay calls do not throw', function (): void {
+        $tl = new Timeline($this->ffi);
+        $tl->setTimelineGameMode(ETimelineGameMode::_Playing);
+        $tl->setTimelineTooltip('hi', 0.0);
+        $tl->clearTimelineTooltip(0.0);
+        $tl->startGamePhase();
+        $tl->endGamePhase();
+        $tl->setGamePhaseId('phase-1');
+        $tl->addGamePhaseTag('n', 'i', 'g', 1);
+        $tl->setGamePhaseAttribute('g', 'v', 1);
+        $tl->openOverlayToGamePhase('phase-1');
+        $tl->openOverlayToTimelineEvent(2);
+        $tl->updateRangeEvent(3, 't', 'd', 'i', 1, ETimelineEventClipPriority::_Standard);
+        $tl->endRangeEvent(3, 1.0);
+        $tl->removeEvent(2);
+        expect(true)->toBeTrue();
+    });
+});
+
+describe('Input', function (): void {
+    it('lifecycle bools (init/shutdown/hasNewData/manifest) return true', function (): void {
+        $in = new Input($this->ffi);
+        expect($in->init())->toBeTrue();
+        expect($in->shutdown())->toBeTrue();
+        expect($in->hasNewData())->toBeTrue();
+        expect($in->setInputActionManifestFilePath('/x.vdf'))->toBeTrue();
+    });
+
+    it('getConnectedControllers() round-trips a uint64 high-bit handle array', function (): void {
+        $in = new Input($this->ffi);
+        expect($in->getConnectedControllers())->toBe([PHP_INT_MIN + 1, 2]);
+    });
+
+    it('action-set + action handles round-trip', function (): void {
+        $in = new Input($this->ffi);
+        expect($in->getActionSetHandle('InGame'))->toBe(1001);
+        expect($in->getCurrentActionSet(1001))->toBe(1001);
+        expect($in->getDigitalActionHandle('jump'))->toBe(2002);
+        expect($in->getAnalogActionHandle('move'))->toBe(3003);
+    });
+
+    it('getDigitalActionData() decodes a by-value struct', function (): void {
+        $data = (new Input($this->ffi))->getDigitalActionData(1001, 2002);
+        expect($data->state)->toBeTrue();
+        expect($data->active)->toBeTrue();
+    });
+
+    it('getAnalogActionData() decodes a by-value struct (mode + floats + active)', function (): void {
+        $a = (new Input($this->ffi))->getAnalogActionData(1001, 3003);
+        expect($a->mode)->toBe(1);
+        expect($a->x)->toBe(0.5);
+        expect($a->y)->toBe(-0.25);
+        expect($a->active)->toBeTrue();
+    });
+
+    it('getInputTypeForHandle() decodes to ESteamInputType::_SteamController', function (): void {
+        $in = new Input($this->ffi);
+        expect($in->getInputTypeForHandle(1001))->toBe(ESteamInputType::_SteamController);
+    });
+
+    it('showBindingPanel() returns true; the void haptics/action calls do not throw', function (): void {
+        $in = new Input($this->ffi);
+        expect($in->showBindingPanel(1001))->toBeTrue();
+        $in->runFrame();
+        $in->triggerVibration(1001, 100, 200);
+        $in->setLEDColor(1001, 255, 0, 0, 0);
+        $in->activateActionSet(1001, 1001);
+        $in->activateActionSetLayer(1001, 5);
+        $in->deactivateActionSetLayer(1001, 5);
+        $in->deactivateAllActionSetLayers(1001);
+        expect(true)->toBeTrue();
     });
 });

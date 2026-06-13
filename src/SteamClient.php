@@ -6,8 +6,14 @@ namespace DatananaCom\BeamworksPhp;
 
 use DatananaCom\BeamworksPhp\Api\Apps;
 use DatananaCom\BeamworksPhp\Api\Friends;
+use DatananaCom\BeamworksPhp\Api\Input;
 use DatananaCom\BeamworksPhp\Api\Inventory;
+use DatananaCom\BeamworksPhp\Api\Music;
+use DatananaCom\BeamworksPhp\Api\ParentalSettings;
+use DatananaCom\BeamworksPhp\Api\RemotePlay;
 use DatananaCom\BeamworksPhp\Api\RemoteStorage;
+use DatananaCom\BeamworksPhp\Api\Screenshots;
+use DatananaCom\BeamworksPhp\Api\Timeline;
 use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\Api\User;
 use DatananaCom\BeamworksPhp\Api\UserStats;
@@ -64,6 +70,18 @@ final class SteamClient
     private ?RemoteStorage $remoteStorage = null;
 
     private ?Inventory $inventory = null;
+
+    private ?Music $music = null;
+
+    private ?Timeline $timeline = null;
+
+    private ?Input $input = null;
+
+    private ?Screenshots $screenshots = null;
+
+    private ?ParentalSettings $parentalSettings = null;
+
+    private ?RemotePlay $remotePlay = null;
 
     private ?Ugc $ugc = null;
 
@@ -152,6 +170,12 @@ final class SteamClient
         $this->utils = null;
         $this->remoteStorage = null;
         $this->inventory = null;
+        $this->music = null;
+        $this->timeline = null;
+        $this->input = null;
+        $this->screenshots = null;
+        $this->parentalSettings = null;
+        $this->remotePlay = null;
         $this->ugc = null;
 
         $this->logger->info('Steam shutdown');
@@ -311,6 +335,72 @@ final class SteamClient
         $this->assertReady('inventory()');
 
         return $this->inventory ??= new Inventory($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Music interface (remote control of the Steam music player).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function music(): Music
+    {
+        $this->assertReady('music()');
+
+        return $this->music ??= new Music($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for ISteamTimeline — game timeline events and phases (recording/clips).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function timeline(): Timeline
+    {
+        $this->assertReady('timeline()');
+
+        return $this->timeline ??= new Timeline($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Input interface (controllers, action sets, haptics).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function input(): Input
+    {
+        $this->assertReady('input()');
+
+        return $this->input ??= new Input($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Screenshots interface (capture, tagging, library).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function screenshots(): Screenshots
+    {
+        $this->assertReady('screenshots()');
+
+        return $this->screenshots ??= new Screenshots($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Parental Settings interface (family-view blocks).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function parentalSettings(): ParentalSettings
+    {
+        $this->assertReady('parentalSettings()');
+
+        return $this->parentalSettings ??= new ParentalSettings($this->ffi);
+    }
+
+    /**
+     * Typed wrapper for the Steam Remote Play interface (session info, Remote Play Together).
+     * Built lazily on first access and cached. Call init() first.
+     */
+    public function remotePlay(): RemotePlay
+    {
+        $this->assertReady('remotePlay()');
+
+        return $this->remotePlay ??= new RemotePlay($this->ffi);
     }
 
     /**
