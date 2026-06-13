@@ -199,20 +199,24 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 `User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset),
 `Inventory` (read flow + item definitions + consume; result-handle/callback async, no await),
 `Ugc` (Workshop: subscribe lifecycle + downloads + catalog query + item creation/publishing + engagement — votes/favorites/dependencies; only the niche query getters below remain),
-`Input` (controller core: action sets, digital/analog action data, haptics, LED, input type; glyphs/origins/motion/legacy-haptics deferred),
+`Input` (controller core: action sets + layers, digital/analog action data, haptics, LED, input type; glyphs/origins/motion/legacy-haptics deferred),
 `Screenshots`, `Music`, `ParentalSettings` (full surface),
-`RemotePlay` (session info + Remote Play Together invite; avatars/cursor/input-injection deferred),
-`Timeline` (events + game phases + overlay; the two `SteamAPICall_t` recording-exists queries deferred).
+`RemotePlay` (session info + guest id + Remote Play Together invite; avatars/cursor/input-injection deferred),
+`Timeline` (full surface — events + game phases + overlay + recording-exists queries; 18/18).
 
-The ~14-interface client-facing target is met — **no new interfaces remain**. Backfill tracks:
-1. Method-level backfill of the partial wrappers as consumers need them (see below).
-2. UGC remaining niche getters — additional-previews, content-descriptors, key-value-tag/children getters, playtime-stats — plus the per-interface methods deferred above. (Catalog query, item creation/publishing, and engagement ops — votes/favorites/dependencies — all landed.)
+The ~14-interface client-facing target is met — **no new interfaces remain**.
 
-**Method-level backfill** (separate track from new interfaces): a high-value
-pass has been run — `Friends` now covers persona/relationship state, rich
-presence, overlay activation, game-played and invites (17/78). Remaining gaps
-are deprecated/niche/heavy-infra; fill them as consumers need them, not
-speculatively.
+**Method-level backfill** (separate track from new interfaces): a high-value pass
+has been run across the thin wrappers and is complete —
+`Friends` (persona/relationship state, rich presence, overlay, game-played,
+invites — 17/78), `User` (auth session tickets + cancel — 5/33), `Ugc`
+(key-value-tag getters, children, playtime tracking), `Input` (active action-set
+layers + stop analog momentum), `RemotePlay` (guest id), `Timeline` (recording
+queries — now full). What remains is deliberately deferred as **demand-driven**:
+deprecated/legacy methods, and the heavy-infra families — Friends clan-chat /
+avatar-image, Input glyph PNGs / action origins / motion, RemotePlay avatar
+images + cursor/input-injection, UGC additional-previews / content-descriptors.
+Fill these only as a consumer needs them, not speculatively.
 
 **Non-goals** (out of scope; candidates for a future separate package): dedicated
 server (`GameServer`, `GameServerStats`); networking (`NetworkingSockets`,
