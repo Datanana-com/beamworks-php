@@ -215,12 +215,18 @@ $client = SteamClient::create(logger: $logger);
 | RemoteStorage   | Implemented | `$client->remoteStorage()` | `Api\RemoteStorage` |
 | Inventory       | Implemented | `$client->inventory()` | `Api\Inventory` |
 | UGC             | Implemented | `$client->ugc()`    | `Api\Ugc` |
-| Input           | Roadmap     | —                 | — |
+| Input           | Implemented | `$client->input()`  | `Api\Input` |
+| Screenshots     | Implemented | `$client->screenshots()` | `Api\Screenshots` |
+| Music           | Implemented | `$client->music()`  | `Api\Music` |
+| RemotePlay      | Implemented | `$client->remotePlay()` | `Api\RemotePlay` |
+| Timeline        | Implemented | `$client->timeline()` | `Api\Timeline` |
+| ParentalSettings| Implemented | `$client->parentalSettings()` | `Api\ParentalSettings` |
 
 **Scope:** beamworks-php targets client-side Steam features — identity, friends,
-stats, achievements, DLC, cloud saves, and (on the roadmap) inventory, Workshop,
-and input. Dedicated-server, networking, and matchmaking interfaces are
-**non-goals**; reach for a dedicated solution if you need those.
+stats, achievements, DLC, cloud saves, inventory, Workshop, controller input,
+screenshots, music, Remote Play, timeline, and parental settings. Dedicated-server,
+networking, and matchmaking interfaces are **non-goals**; reach for a dedicated
+solution if you need those.
 
 ## Architecture
 

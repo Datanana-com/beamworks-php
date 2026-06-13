@@ -92,6 +92,14 @@ Implemented interfaces:
 - `Apps`: `isSubscribed()`, `isDlcInstalled()`, `getAppBuildId()`, `getCurrentGameLanguage()`, etc.
 - `Utils`: `getAppId()`, `getIpCountry()`, `isOverlayEnabled()`, `getSteamUiLanguage()`, etc.
 - `RemoteStorage`: `fileWrite()`, `fileRead()` (binary-safe), `getQuota()`, `getFileNameAndSize()`, cloud-enable toggles, etc. (cloud-file subset; Workshop/UGC excluded)
+- `Inventory`: `getAllItems()`, `getResultItems()`, item definitions, `consumeItem()` (result-handle async; no await)
+- `Ugc`: subscribe/unsubscribe, `getSubscribedItems()`, item state/install/download info, `downloadItem()` (Workshop consumer subset)
+- `Input`: `getConnectedControllers()`, action-set + digital/analog action handles + data, `triggerVibration()`, `setLEDColor()`, `getInputTypeForHandle()`
+- `Screenshots`: `writeScreenshot()`, `addScreenshotToLibrary()`, `triggerScreenshot()`, `hookScreenshots()`, `setLocation()`, `tagUser()`, etc.
+- `Music`: `isPlaying()`, `getPlaybackStatus()`, `play()`/`pause()`/`playNext()`, `setVolume()`/`getVolume()`
+- `RemotePlay`: `getSessionIds()`, `getSessionSteamId()`, `getSessionClientName()`, `getSessionClientResolution()`, `sendRemotePlayTogetherInvite()`, etc.
+- `Timeline`: `setTimelineGameMode()`, `addInstantaneousEvent()`/`addRangeEvent()`, game-phase tags + attributes, overlay openers
+- `ParentalSettings`: `isParentalLockEnabled()`, `isAppBlocked()`, `isFeatureBlocked()`, etc.
 
 ### Layer 3: `SteamClient` (`src/SteamClient.php`)
 
@@ -190,12 +198,15 @@ methods; most are dedicated-server, networking, or matchmaking infra that are
 **Implemented** (core methods wrapped; not yet full per-interface coverage):
 `User`, `Friends`, `UserStats`, `Apps`, `Utils`, `RemoteStorage` (cloud-file subset),
 `Inventory` (read flow + item definitions + consume; result-handle/callback async, no await),
-`Ugc` (Workshop consumer subset: subscribe lifecycle + downloads; catalog query + publishing deferred).
+`Ugc` (Workshop consumer subset: subscribe lifecycle + downloads; catalog query + publishing deferred),
+`Input` (controller core: action sets, digital/analog action data, haptics, LED, input type; glyphs/origins/motion/legacy-haptics deferred),
+`Screenshots`, `Music`, `ParentalSettings` (full surface),
+`RemotePlay` (session info + Remote Play Together invite; avatars/cursor/input-injection deferred),
+`Timeline` (events + game phases + overlay; the two `SteamAPICall_t` recording-exists queries deferred).
 
-**Planned** — order for new `src/Api/` wrappers:
-1. `Input` — controller (current; `ISteamController` is the deprecated alias — skip)
-2. `Screenshots`, `Timeline`, `Music`, `RemotePlay`, `ParentalSettings` — smaller, lower priority
-3. UGC second pass — catalog query API + item creation/publishing
+The ~14-interface client-facing target is met — **no new interfaces remain**. Two backfill tracks:
+1. Method-level backfill of the partial wrappers as consumers need them (see below).
+2. UGC second pass — catalog query API + item creation/publishing — plus the per-interface methods deferred above.
 
 **Method-level backfill** (separate track from new interfaces): Implemented
 wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps
