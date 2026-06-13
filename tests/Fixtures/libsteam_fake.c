@@ -760,6 +760,68 @@ uint8_t SteamAPI_ISteamUGC_SetLanguage(void *self, UGCQueryHandle_t handle, cons
 uint8_t SteamAPI_ISteamUGC_SetAllowCachedResponse(void *self, UGCQueryHandle_t handle, uint32_t s) { (void)self; (void)handle; (void)s; return 1; }
 uint8_t SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(void *self, UGCQueryHandle_t handle) { (void)self; (void)handle; return 1; }
 
+/* ------------------------------------------------------------ ISteamUGC publishing
+
+   Second-pass write flow. createItem/submitItemUpdate hand out call ids;
+   startItemUpdate returns a high-bit handle (wraparound round-trip); setItemTags
+   verifies the SteamParamStringArray_t marshalled correctly (count + both string
+   contents); submitItemUpdate distinguishes a NULL vs non-NULL change note. */
+
+typedef unsigned long long UGCUpdateHandle_t;
+
+typedef struct SteamParamStringArray_t {
+    const char **m_ppStrings;
+    int32_t m_nNumStrings;
+} SteamParamStringArray_t;
+
+SteamAPICall_t SteamAPI_ISteamUGC_CreateItem(void *self, AppId_t nConsumerAppId, int eFileType)
+{
+    (void)self; (void)nConsumerAppId; (void)eFileType;
+    return 88ULL;
+}
+
+UGCUpdateHandle_t SteamAPI_ISteamUGC_StartItemUpdate(void *self, AppId_t nConsumerAppId, PublishedFileId_t nPublishedFileID)
+{
+    (void)self; (void)nConsumerAppId; (void)nPublishedFileID;
+    return 0x8000000000000002ULL; /* high bit -> wraparound int */
+}
+
+uint8_t SteamAPI_ISteamUGC_SetItemTitle(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemDescription(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemUpdateLanguage(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemMetadata(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemVisibility(void *self, UGCUpdateHandle_t h, int v) { (void)self; (void)h; (void)v; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemContent(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetItemPreview(void *self, UGCUpdateHandle_t h, const char *p) { (void)self; (void)h; (void)p; return 1; }
+
+uint8_t SteamAPI_ISteamUGC_SetItemTags(void *self, UGCUpdateHandle_t h, const SteamParamStringArray_t *pTags, uint8_t bAllowAdminTags)
+{
+    (void)self; (void)h; (void)bAllowAdminTags;
+    if (!pTags || !pTags->m_ppStrings) return 0;
+    if (pTags->m_nNumStrings == 2
+        && strcmp(pTags->m_ppStrings[0], "coop") == 0
+        && strcmp(pTags->m_ppStrings[1], "pvp") == 0)
+        return 1;
+    return 0;
+}
+
+uint8_t SteamAPI_ISteamUGC_AddItemKeyValueTag(void *self, UGCUpdateHandle_t h, const char *k, const char *v) { (void)self; (void)h; (void)k; (void)v; return 1; }
+uint8_t SteamAPI_ISteamUGC_RemoveItemKeyValueTags(void *self, UGCUpdateHandle_t h, const char *k) { (void)self; (void)h; (void)k; return 1; }
+
+SteamAPICall_t SteamAPI_ISteamUGC_SubmitItemUpdate(void *self, UGCUpdateHandle_t h, const char *pchChangeNote)
+{
+    (void)self; (void)h;
+    return pchChangeNote == 0 ? 1ULL : 2ULL; /* prove null vs string marshalling */
+}
+
+int SteamAPI_ISteamUGC_GetItemUpdateProgress(void *self, UGCUpdateHandle_t h, uint64_t *punBytesProcessed, uint64_t *punBytesTotal)
+{
+    (void)self; (void)h;
+    if (punBytesProcessed) *punBytesProcessed = 512ULL;
+    if (punBytesTotal) *punBytesTotal = 2048ULL;
+    return 3; /* EItemUpdateStatus UploadingContent */
+}
+
 /* --------------------- New client-facing interfaces (Music, ParentalSettings,
    Screenshots, RemotePlay, Timeline, Input)
 

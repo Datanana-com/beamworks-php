@@ -8,23 +8,29 @@ use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Dto\ItemDownloadInfo;
 use DatananaCom\BeamworksPhp\Dto\ItemInstallInfo;
 use DatananaCom\BeamworksPhp\Dto\ItemState;
+use DatananaCom\BeamworksPhp\Dto\ItemUpdateProgress;
 use DatananaCom\BeamworksPhp\Dto\UgcDetails;
 use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
+use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackId;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
+use DatananaCom\BeamworksPhp\Generated\ERemoteStoragePublishedFileVisibility;
 use DatananaCom\BeamworksPhp\Generated\EUGCMatchingUGCType;
 use DatananaCom\BeamworksPhp\Generated\EUGCQuery;
 use DatananaCom\BeamworksPhp\Generated\EUserUGCList;
 use DatananaCom\BeamworksPhp\Generated\EUserUGCListSortOrder;
+use DatananaCom\BeamworksPhp\Generated\EWorkshopFileType;
 
 /**
  * Typed wrapper for Steam Workshop (ISteamUGC) — consumer subset.
  *
  * Scope is the subscribe lifecycle: subscribe/unsubscribe, enumerate subscribed
  * and downloaded items, read item state, install info, and download progress,
- * and trigger/suspend downloads; plus the catalog query API (build a query,
- * send it, read result rows). Item creation/publishing remains out of scope.
+ * and trigger/suspend downloads; the catalog query API (build a query, send it,
+ * read result rows); and item creation/publishing (create an item, configure an
+ * update, submit it, poll progress). Engagement ops (votes, favorites,
+ * dependencies) remain out of scope.
  *
  * PublishedFileId_t values are uint64 surfaced as wraparound (possibly negative)
  * ints — treat them as opaque handles (equality / pass-through only, no math).
@@ -448,5 +454,162 @@ final class Ugc
     public function releaseQueryUgcRequest(UgcQueryHandle $handle): bool
     {
         return $this->ffi->call('SteamAPI_ISteamUGC_ReleaseQueryUGCRequest', $this->self, $handle->value) !== 0;
+    }
+
+    // ── Item creation / publishing (write) ──────────────────────────────────
+    //
+    // Flow: createItem() (async, reserves a PublishedFileId_t), then
+    // startItemUpdate() for a handle, configure it with the setItem*/addItem*
+    // calls, and submitItemUpdate() (async). Poll getItemUpdateProgress() for
+    // upload status. The two async calls deliver their PublishedFileId_t and
+    // legal-agreement flag in the CreateItemResult_t / SubmitItemUpdateResult_t.
+
+    /**
+     * Reserve a new Workshop item for $consumerAppId. Async: resolves to
+     * CreateItemResult_t (carries the new PublishedFileId_t and whether the user
+     * must still accept the Workshop legal agreement). Register the handle with
+     * the running SteamClient or await() never resolves.
+     */
+    public function createItem(int $consumerAppId, EWorkshopFileType $fileType): CallResultHandle
+    {
+        // uint64 SteamAPICall_t — do NOT (int) cast (see subscribeItem()).
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_CreateItem', $this->self, $consumerAppId, $fileType->value);
+
+        return new CallResultHandle($callId, SteamCallbackId::CreateItemResult->value);
+    }
+
+    /**
+     * Begin an update for an existing item, returning a handle to configure with
+     * the setItem and addItem calls and then submitItemUpdate().
+     */
+    public function startItemUpdate(int $consumerAppId, int $publishedFileId): UgcUpdateHandle
+    {
+        return new UgcUpdateHandle((int) $this->ffi->call(
+            'SteamAPI_ISteamUGC_StartItemUpdate',
+            $this->self,
+            $consumerAppId,
+            $publishedFileId,
+        ));
+    }
+
+    public function setItemTitle(UgcUpdateHandle $handle, string $title): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemTitle', $this->self, $handle->value, $title) !== 0;
+    }
+
+    public function setItemDescription(UgcUpdateHandle $handle, string $description): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemDescription', $this->self, $handle->value, $description) !== 0;
+    }
+
+    /** Set the language of the title/description being set (an API language code, e.g. "english"). */
+    public function setItemUpdateLanguage(UgcUpdateHandle $handle, string $language): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemUpdateLanguage', $this->self, $handle->value, $language) !== 0;
+    }
+
+    public function setItemMetadata(UgcUpdateHandle $handle, string $metadata): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemMetadata', $this->self, $handle->value, $metadata) !== 0;
+    }
+
+    public function setItemVisibility(UgcUpdateHandle $handle, ERemoteStoragePublishedFileVisibility $visibility): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemVisibility', $this->self, $handle->value, $visibility->value) !== 0;
+    }
+
+    /** Absolute path to the local content folder to upload as the item's payload. */
+    public function setItemContent(UgcUpdateHandle $handle, string $contentFolder): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemContent', $this->self, $handle->value, $contentFolder) !== 0;
+    }
+
+    /** Absolute path to the local preview image (jpg/png/gif, ≤1 MB). */
+    public function setItemPreview(UgcUpdateHandle $handle, string $previewFile): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_SetItemPreview', $this->self, $handle->value, $previewFile) !== 0;
+    }
+
+    /**
+     * Replace the item's tag list (the visible Workshop category tags).
+     *
+     * Marshals a SteamParamStringArray_t: an array of char* plus a count. The
+     * per-tag buffers and the pointer array are kept alive for the duration of
+     * the (synchronous) call, after which Steam has copied them.
+     *
+     * @param  list<string>  $tags
+     */
+    public function setItemTags(UgcUpdateHandle $handle, array $tags, bool $allowAdminTags = false): bool
+    {
+        $count = count($tags);
+        $arr = $this->ffi->newCdata('SteamParamStringArray_t');
+        $keepAlive = [];
+
+        if ($count > 0) {
+            $ptrs = $this->ffi->newCdata("char*[{$count}]");
+            $i = 0;
+            foreach ($tags as $tag) {
+                $buf = $this->ffi->newBuffer($tag."\0"); // NUL-terminated copy
+                $keepAlive[] = $buf;
+                // @phpstan-ignore-next-line (cast() lives on \FFI, not the object return type)
+                $ptrs[$i] = $this->ffi->ffi()->cast('char *', $this->ffi->addr($buf));
+                $i++;
+            }
+            $keepAlive[] = $ptrs;
+            // @phpstan-ignore-next-line (cast() lives on \FFI, not the object return type)
+            $arr->m_ppStrings = $this->ffi->ffi()->cast('char **', $this->ffi->addr($ptrs));
+        } else {
+            $arr->m_ppStrings = null;
+        }
+        $arr->m_nNumStrings = $count;
+
+        return $this->ffi->call(
+            'SteamAPI_ISteamUGC_SetItemTags',
+            $this->self,
+            $handle->value,
+            $this->ffi->addr($arr),
+            $allowAdminTags ? 1 : 0,
+        ) !== 0;
+    }
+
+    public function addItemKeyValueTag(UgcUpdateHandle $handle, string $key, string $value): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_AddItemKeyValueTag', $this->self, $handle->value, $key, $value) !== 0;
+    }
+
+    /** Remove all key-value tags with the given key (empty key removes all). */
+    public function removeItemKeyValueTags(UgcUpdateHandle $handle, string $key): bool
+    {
+        return $this->ffi->call('SteamAPI_ISteamUGC_RemoveItemKeyValueTags', $this->self, $handle->value, $key) !== 0;
+    }
+
+    /**
+     * Commit the configured update. Async: resolves to SubmitItemUpdateResult_t.
+     * $changeNote is the public change note (null for none). Register the handle
+     * with the running SteamClient or await() never resolves.
+     */
+    public function submitItemUpdate(UgcUpdateHandle $handle, ?string $changeNote = null): CallResultHandle
+    {
+        // uint64 SteamAPICall_t — do NOT (int) cast (see subscribeItem()).
+        // A null change note marshals to a NULL const char* on PHP 8.5 FFI.
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_SubmitItemUpdate', $this->self, $handle->value, $changeNote);
+
+        return new CallResultHandle($callId, SteamCallbackId::SubmitItemUpdateResult->value);
+    }
+
+    /** Upload status + byte progress of an in-flight submitItemUpdate(). */
+    public function getItemUpdateProgress(UgcUpdateHandle $handle): ItemUpdateProgress
+    {
+        $processed = $this->ffi->newCdata('uint64_t');
+        $total = $this->ffi->newCdata('uint64_t');
+        $status = (int) $this->ffi->call(
+            'SteamAPI_ISteamUGC_GetItemUpdateProgress',
+            $this->self,
+            $handle->value,
+            $this->ffi->addr($processed),
+            $this->ffi->addr($total),
+        );
+
+        return new ItemUpdateProgress($status, (int) $processed->cdata, (int) $total->cdata);
     }
 }

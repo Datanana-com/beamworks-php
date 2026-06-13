@@ -30,11 +30,13 @@ use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\Dto\ScreenshotHandle;
 use DatananaCom\BeamworksPhp\Dto\SteamId;
 use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
+use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Generated\AudioPlayback_Status;
 use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
 use DatananaCom\BeamworksPhp\Generated\EParentalFeature;
+use DatananaCom\BeamworksPhp\Generated\ERemoteStoragePublishedFileVisibility;
 use DatananaCom\BeamworksPhp\Generated\EResult;
 use DatananaCom\BeamworksPhp\Generated\ESteamDeviceFormFactor;
 use DatananaCom\BeamworksPhp\Generated\ESteamInputType;
@@ -42,6 +44,7 @@ use DatananaCom\BeamworksPhp\Generated\ETimelineEventClipPriority;
 use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
 use DatananaCom\BeamworksPhp\Generated\EUGCMatchingUGCType;
 use DatananaCom\BeamworksPhp\Generated\EUGCQuery;
+use DatananaCom\BeamworksPhp\Generated\EWorkshopFileType;
 
 /**
  * Minimal cdef string containing only the functions the fake shim exports.
@@ -213,6 +216,29 @@ uint8_t SteamAPI_ISteamUGC_SetReturnKeyValueTags(void *self, UGCQueryHandle_t ha
 uint8_t SteamAPI_ISteamUGC_SetLanguage(void *self, UGCQueryHandle_t handle, const char *pchLanguage);
 uint8_t SteamAPI_ISteamUGC_SetAllowCachedResponse(void *self, UGCQueryHandle_t handle, uint32_t unMaxAgeSeconds);
 uint8_t SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(void *self, UGCQueryHandle_t handle);
+
+typedef unsigned long long UGCUpdateHandle_t;
+typedef int EWorkshopFileType;
+typedef int ERemoteStoragePublishedFileVisibility;
+typedef int EItemUpdateStatus;
+typedef struct SteamParamStringArray_t {
+    const char **m_ppStrings;
+    int32_t m_nNumStrings;
+} SteamParamStringArray_t;
+SteamAPICall_t SteamAPI_ISteamUGC_CreateItem(void *self, AppId_t nConsumerAppId, EWorkshopFileType eFileType);
+UGCUpdateHandle_t SteamAPI_ISteamUGC_StartItemUpdate(void *self, AppId_t nConsumerAppId, PublishedFileId_t nPublishedFileID);
+uint8_t SteamAPI_ISteamUGC_SetItemTitle(void *self, UGCUpdateHandle_t handle, const char *pchTitle);
+uint8_t SteamAPI_ISteamUGC_SetItemDescription(void *self, UGCUpdateHandle_t handle, const char *pchDescription);
+uint8_t SteamAPI_ISteamUGC_SetItemUpdateLanguage(void *self, UGCUpdateHandle_t handle, const char *pchLanguage);
+uint8_t SteamAPI_ISteamUGC_SetItemMetadata(void *self, UGCUpdateHandle_t handle, const char *pchMetaData);
+uint8_t SteamAPI_ISteamUGC_SetItemVisibility(void *self, UGCUpdateHandle_t handle, ERemoteStoragePublishedFileVisibility eVisibility);
+uint8_t SteamAPI_ISteamUGC_SetItemContent(void *self, UGCUpdateHandle_t handle, const char *pszContentFolder);
+uint8_t SteamAPI_ISteamUGC_SetItemPreview(void *self, UGCUpdateHandle_t handle, const char *pszPreviewFile);
+uint8_t SteamAPI_ISteamUGC_SetItemTags(void *self, UGCUpdateHandle_t updateHandle, const SteamParamStringArray_t *pTags, uint8_t bAllowAdminTags);
+uint8_t SteamAPI_ISteamUGC_AddItemKeyValueTag(void *self, UGCUpdateHandle_t handle, const char *pchKey, const char *pchValue);
+uint8_t SteamAPI_ISteamUGC_RemoveItemKeyValueTags(void *self, UGCUpdateHandle_t handle, const char *pchKey);
+SteamAPICall_t SteamAPI_ISteamUGC_SubmitItemUpdate(void *self, UGCUpdateHandle_t handle, const char *pchChangeNote);
+EItemUpdateStatus SteamAPI_ISteamUGC_GetItemUpdateProgress(void *self, UGCUpdateHandle_t handle, uint64_t *punBytesProcessed, uint64_t *punBytesTotal);
 
 typedef unsigned long long CSteamID;
 typedef unsigned int ScreenshotHandle;
@@ -760,6 +786,64 @@ describe('Ugc catalog query', function (): void {
         expect($ugc->setLanguage($h, 'english'))->toBeTrue();
         expect($ugc->setAllowCachedResponse($h, 300))->toBeTrue();
         expect($ugc->releaseQueryUgcRequest($h))->toBeTrue();
+    });
+});
+
+describe('Ugc item publishing', function (): void {
+    it('createItem carries the CreateItemResult callback id', function (): void {
+        $handle = (new Ugc($this->ffi))->createItem(480, EWorkshopFileType::Community);
+        expect($handle->expectedCallbackId)->toBe(3403);
+    });
+
+    it('startItemUpdate round-trips a high-bit uint64 update handle as a wraparound int', function (): void {
+        $handle = (new Ugc($this->ffi))->startItemUpdate(480, 12345);
+        expect($handle->value)->toBe(PHP_INT_MIN + 2) // 0x8000000000000002
+            ->and($handle->isValid())->toBeTrue();
+    });
+
+    it('setItemTags marshals a SteamParamStringArray_t (shim verifies count + both strings)', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcUpdateHandle(7);
+
+        expect($ugc->setItemTags($h, ['coop', 'pvp']))->toBeTrue(); // exact match the shim checks
+        expect($ugc->setItemTags($h, ['solo']))->toBeFalse();        // shim rejects anything else
+    });
+
+    it('the string item setters round-trip true', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcUpdateHandle(7);
+
+        expect($ugc->setItemTitle($h, 'My Map'))->toBeTrue();
+        expect($ugc->setItemDescription($h, 'desc'))->toBeTrue();
+        expect($ugc->setItemUpdateLanguage($h, 'english'))->toBeTrue();
+        expect($ugc->setItemMetadata($h, 'meta'))->toBeTrue();
+        expect($ugc->setItemVisibility($h, ERemoteStoragePublishedFileVisibility::Public))->toBeTrue();
+        expect($ugc->setItemContent($h, '/tmp/content'))->toBeTrue();
+        expect($ugc->setItemPreview($h, '/tmp/preview.png'))->toBeTrue();
+        expect($ugc->addItemKeyValueTag($h, 'k', 'v'))->toBeTrue();
+        expect($ugc->removeItemKeyValueTags($h, 'k'))->toBeTrue();
+    });
+
+    it('submitItemUpdate marshals a null vs non-null change note and carries the submit callback id', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcUpdateHandle(7);
+
+        $noNote = $ugc->submitItemUpdate($h);
+        expect($noNote->expectedCallbackId)->toBe(3404)
+            ->and($noNote->callId)->toBe(1); // shim returns 1 when the change note is NULL
+
+        $withNote = $ugc->submitItemUpdate($h, 'v1.0');
+        expect($withNote->callId)->toBe(2); // shim returns 2 when a note string is passed
+    });
+
+    it('getItemUpdateProgress returns status + byte counters via two uint64 out-params', function (): void {
+        $progress = (new Ugc($this->ffi))->getItemUpdateProgress(new UgcUpdateHandle(7));
+
+        expect($progress->status)->toBe(3) // UploadingContent
+            ->and($progress->bytesProcessed)->toBe(512)
+            ->and($progress->bytesTotal)->toBe(2048)
+            ->and($progress->progressFraction())->toBe(0.25)
+            ->and($progress->isUpdating())->toBeTrue();
     });
 });
 

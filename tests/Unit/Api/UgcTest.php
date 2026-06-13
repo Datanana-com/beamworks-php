@@ -6,13 +6,17 @@ use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Dto\ItemDownloadInfo;
 use DatananaCom\BeamworksPhp\Dto\ItemState;
+use DatananaCom\BeamworksPhp\Dto\ItemUpdateProgress;
 use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
+use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
+use DatananaCom\BeamworksPhp\Generated\ERemoteStoragePublishedFileVisibility;
 use DatananaCom\BeamworksPhp\Generated\EUGCMatchingUGCType;
 use DatananaCom\BeamworksPhp\Generated\EUGCQuery;
 use DatananaCom\BeamworksPhp\Generated\EUserUGCList;
 use DatananaCom\BeamworksPhp\Generated\EUserUGCListSortOrder;
+use DatananaCom\BeamworksPhp\Generated\EWorkshopFileType;
 
 /**
  * @param  array<string, callable>  $overrides  flat-fn name => closure
@@ -310,6 +314,89 @@ describe('Ugc', function () {
             expect((new Ugc($ffi))->releaseQueryUgcRequest(new UgcQueryHandle(1)))->toBeTrue();
         });
     });
+
+    describe('item publishing', function () {
+        it('createItem returns a CallResultHandle with the create-item id and an uncast callId', function () {
+            // uint64 SteamAPICall_t above PHP_INT_MAX arrives as a float; must not be (int) cast.
+            $raw = 9.2233720368548e18;
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_CreateItem' => fn () => $raw]);
+
+            $handle = (new Ugc($ffi))->createItem(480, EWorkshopFileType::Community);
+
+            expect($handle)->toBeInstanceOf(CallResultHandle::class)
+                ->and($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(3403);
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_CreateItem');
+            expect($call['args'][1])->toBe(480)
+                ->and($call['args'][2])->toBe(0); // Community (First) = 0
+        });
+
+        it('startItemUpdate wraps the update handle and forwards appId + publishedFileId', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_StartItemUpdate' => fn () => 4242]);
+
+            $handle = (new Ugc($ffi))->startItemUpdate(480, 12345);
+
+            expect($handle)->toBeInstanceOf(UgcUpdateHandle::class)
+                ->and($handle->value)->toBe(4242)
+                ->and($handle->isValid())->toBeTrue();
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_StartItemUpdate');
+            expect($call['args'][1])->toBe(480)
+                ->and($call['args'][2])->toBe(12345);
+        });
+
+        it('item setters forward the handle value + payload and map non-zero to true', function () {
+            $ffi = makeUgcFfi([
+                'SteamAPI_ISteamUGC_SetItemTitle' => fn () => 1,
+                'SteamAPI_ISteamUGC_SetItemVisibility' => fn () => 1,
+                'SteamAPI_ISteamUGC_AddItemKeyValueTag' => fn () => 1,
+            ]);
+            $ugc = new Ugc($ffi);
+            $h = new UgcUpdateHandle(99);
+
+            expect($ugc->setItemTitle($h, 'My Map'))->toBeTrue()
+                ->and($ugc->setItemVisibility($h, ERemoteStoragePublishedFileVisibility::Public))->toBeTrue()
+                ->and($ugc->addItemKeyValueTag($h, 'difficulty', 'hard'))->toBeTrue();
+
+            $t = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SetItemTitle');
+            expect($t['args'][1])->toBe(99)
+                ->and($t['args'][2])->toBe('My Map');
+
+            $v = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SetItemVisibility');
+            expect($v['args'][2])->toBe(0); // Public
+
+            $kv = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_AddItemKeyValueTag');
+            expect($kv['args'][2])->toBe('difficulty')
+                ->and($kv['args'][3])->toBe('hard');
+        });
+
+        it('submitItemUpdate carries the submit id, an uncast callId, and a default null change note', function () {
+            $raw = 9.2233720368548e18;
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_SubmitItemUpdate' => fn () => $raw]);
+
+            $handle = (new Ugc($ffi))->submitItemUpdate(new UgcUpdateHandle(99));
+
+            expect($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(3404);
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SubmitItemUpdate');
+            expect($call['args'][1])->toBe(99)
+                ->and($call['args'][2])->toBeNull();
+        });
+
+        it('getItemUpdateProgress returns the raw status and byte counters', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetItemUpdateProgress' => fn () => 3]); // UploadingContent
+            $progress = (new Ugc($ffi))->getItemUpdateProgress(new UgcUpdateHandle(99));
+
+            expect($progress)->toBeInstanceOf(ItemUpdateProgress::class)
+                ->and($progress->status)->toBe(3)
+                ->and($progress->isUpdating())->toBeTrue()
+                ->and($progress->bytesProcessed)->toBe(0)
+                ->and($progress->bytesTotal)->toBe(0)
+                ->and($progress->progressFraction())->toBe(0.0);
+        });
+    });
 });
 
 describe('ItemState', function () {
@@ -337,5 +424,24 @@ describe('ItemDownloadInfo', function () {
         $unknown = new ItemDownloadInfo(0, 0);
         expect($unknown->progressFraction())->toBe(0.0)
             ->and($unknown->isComplete())->toBeFalse();
+    });
+});
+
+describe('ItemUpdateProgress', function () {
+    it('computes progress and updating state, guarding an unknown total', function () {
+        $mid = new ItemUpdateProgress(3, 512, 1024);
+        expect($mid->isUpdating())->toBeTrue()
+            ->and($mid->progressFraction())->toBe(0.5);
+
+        $idle = new ItemUpdateProgress(0, 0, 0);
+        expect($idle->isUpdating())->toBeFalse()
+            ->and($idle->progressFraction())->toBe(0.0);
+    });
+});
+
+describe('UgcUpdateHandle', function () {
+    it('treats the -1 sentinel as invalid', function () {
+        expect((new UgcUpdateHandle(-1))->isValid())->toBeFalse();
+        expect((new UgcUpdateHandle(4242))->isValid())->toBeTrue();
     });
 });

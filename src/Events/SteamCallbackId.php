@@ -16,4 +16,6 @@ enum SteamCallbackId: int
     case RemoteStorageSubscribePublishedFileResult = 1313;
     case RemoteStorageUnsubscribePublishedFileResult = 1315;
     case SteamUGCQueryCompleted = 3401;
+    case CreateItemResult = 3403;
+    case SubmitItemUpdateResult = 3404;
 }
