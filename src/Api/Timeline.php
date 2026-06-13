@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DatananaCom\BeamworksPhp\Api;
 
+use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
+use DatananaCom\BeamworksPhp\Events\SteamCallbackId;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\Generated\ETimelineEventClipPriority;
 use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
@@ -14,8 +16,8 @@ use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
  * TimelineEventHandle_t values are uint64 surfaced as wraparound (possibly
  * negative) ints — treat them as opaque handles (equality / pass-through only).
  *
- * DoesEventRecordingExist and DoesGamePhaseRecordingExist are deferred (they
- * return SteamAPICall_t and need CallResultHandle wiring).
+ * doesEventRecordingExist / doesGamePhaseRecordingExist are async — each returns
+ * a CallResultHandle resolving to the matching *RecordingExists_t result.
  */
 final class Timeline
 {
@@ -169,5 +171,29 @@ final class Timeline
     public function openOverlayToTimelineEvent(int $event): void
     {
         $this->ffi->call('SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent', $this->self, $event);
+    }
+
+    /**
+     * Async: does a recording exist for the given timeline event? Resolves to
+     * SteamTimelineEventRecordingExists_t. Register the handle with the running
+     * SteamClient or await() never resolves.
+     */
+    public function doesEventRecordingExist(int $eventHandle): CallResultHandle
+    {
+        // uint64 SteamAPICall_t — do NOT (int) cast.
+        $callId = $this->ffi->call('SteamAPI_ISteamTimeline_DoesEventRecordingExist', $this->self, $eventHandle);
+
+        return new CallResultHandle($callId, SteamCallbackId::SteamTimelineEventRecordingExists->value);
+    }
+
+    /**
+     * Async: does a recording exist for the given game-phase id? Resolves to
+     * SteamTimelineGamePhaseRecordingExists_t.
+     */
+    public function doesGamePhaseRecordingExist(string $phaseId): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamTimeline_DoesGamePhaseRecordingExist', $this->self, $phaseId);
+
+        return new CallResultHandle($callId, SteamCallbackId::SteamTimelineGamePhaseRecordingExists->value);
     }
 }

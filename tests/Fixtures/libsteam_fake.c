@@ -1009,6 +1009,7 @@ ScreenshotHandle SteamAPI_ISteamScreenshots_AddVRScreenshotToLibrary(void *self,
 uint32_t SteamAPI_ISteamRemotePlay_GetSessionCount(void *self) { (void)self; return 2; }
 RemotePlaySessionID_t SteamAPI_ISteamRemotePlay_GetSessionID(void *self, int iSessionIndex) { (void)self; return (RemotePlaySessionID_t)(100 + iSessionIndex); }
 CSteamID SteamAPI_ISteamRemotePlay_GetSessionSteamID(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 76561198000000001ULL; }
+uint32_t SteamAPI_ISteamRemotePlay_GetSessionGuestID(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 7777U; }
 const char *SteamAPI_ISteamRemotePlay_GetSessionClientName(void *self, RemotePlaySessionID_t unSessionID) { (void)self; return (unSessionID == 100 || unSessionID == 101) ? "MyPhone" : NULL; }
 ESteamDeviceFormFactor SteamAPI_ISteamRemotePlay_GetSessionClientFormFactor(void *self, RemotePlaySessionID_t unSessionID) { (void)self; (void)unSessionID; return 1; } /* Phone */
 uint8_t SteamAPI_ISteamRemotePlay_BGetSessionClientResolution(void *self, RemotePlaySessionID_t unSessionID, int *pnResolutionX, int *pnResolutionY) { (void)self; (void)unSessionID; if (pnResolutionX) *pnResolutionX = 1920; if (pnResolutionY) *pnResolutionY = 1080; return 1; }
@@ -1033,6 +1034,8 @@ void SteamAPI_ISteamTimeline_AddGamePhaseTag(void *self, const char *pchTagName,
 void SteamAPI_ISteamTimeline_SetGamePhaseAttribute(void *self, const char *pchAttributeGroup, const char *pchAttributeValue, uint32_t unPriority) { (void)self; (void)pchAttributeGroup; (void)pchAttributeValue; (void)unPriority; }
 void SteamAPI_ISteamTimeline_OpenOverlayToGamePhase(void *self, const char *pchPhaseID) { (void)self; (void)pchPhaseID; }
 void SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent(void *self, TimelineEventHandle_t ulEvent) { (void)self; (void)ulEvent; }
+SteamAPICall_t SteamAPI_ISteamTimeline_DoesEventRecordingExist(void *self, TimelineEventHandle_t ulEvent) { (void)self; (void)ulEvent; return 61ULL; }
+SteamAPICall_t SteamAPI_ISteamTimeline_DoesGamePhaseRecordingExist(void *self, const char *pchPhaseID) { (void)self; (void)pchPhaseID; return 62ULL; }
 
 /* --- ISteamInput --- */
 uint8_t SteamAPI_ISteamInput_Init(void *self, uint8_t bExplicitlyCallRunFrame) { (void)self; (void)bExplicitlyCallRunFrame; return 1; }

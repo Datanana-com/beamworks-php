@@ -328,6 +328,7 @@ void *SteamAPI_SteamRemotePlay_v004(void);
 uint32_t SteamAPI_ISteamRemotePlay_GetSessionCount(void *self);
 RemotePlaySessionID_t SteamAPI_ISteamRemotePlay_GetSessionID(void *self, int iSessionIndex);
 CSteamID SteamAPI_ISteamRemotePlay_GetSessionSteamID(void *self, RemotePlaySessionID_t unSessionID);
+uint32_t SteamAPI_ISteamRemotePlay_GetSessionGuestID(void *self, RemotePlaySessionID_t unSessionID);
 const char *SteamAPI_ISteamRemotePlay_GetSessionClientName(void *self, RemotePlaySessionID_t unSessionID);
 ESteamDeviceFormFactor SteamAPI_ISteamRemotePlay_GetSessionClientFormFactor(void *self, RemotePlaySessionID_t unSessionID);
 uint8_t SteamAPI_ISteamRemotePlay_BGetSessionClientResolution(void *self, RemotePlaySessionID_t unSessionID, int *pnResolutionX, int *pnResolutionY);
@@ -352,6 +353,8 @@ void SteamAPI_ISteamTimeline_AddGamePhaseTag(void *self, const char *pchTagName,
 void SteamAPI_ISteamTimeline_SetGamePhaseAttribute(void *self, const char *pchAttributeGroup, const char *pchAttributeValue, uint32_t unPriority);
 void SteamAPI_ISteamTimeline_OpenOverlayToGamePhase(void *self, const char *pchPhaseID);
 void SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent(void *self, TimelineEventHandle_t ulEvent);
+SteamAPICall_t SteamAPI_ISteamTimeline_DoesEventRecordingExist(void *self, TimelineEventHandle_t ulEvent);
+SteamAPICall_t SteamAPI_ISteamTimeline_DoesGamePhaseRecordingExist(void *self, const char *pchPhaseID);
 
 void *SteamAPI_SteamInput_v006(void);
 uint8_t SteamAPI_ISteamInput_Init(void *self, uint8_t bExplicitlyCallRunFrame);
@@ -1143,6 +1146,10 @@ describe('RemotePlay', function (): void {
         expect($rp->showRemotePlayTogetherUI())->toBeTrue();
         expect($rp->sendRemotePlayTogetherInvite(new SteamId(76561198000000001)))->toBeTrue();
     });
+
+    it('getSessionGuestId() returns the session guest id', function (): void {
+        expect((new RemotePlay($this->ffi))->getSessionGuestId(100))->toBe(7777);
+    });
 });
 
 describe('Timeline', function (): void {
@@ -1174,6 +1181,12 @@ describe('Timeline', function (): void {
         $tl->endRangeEvent(3, 1.0);
         $tl->removeEvent(2);
         expect(true)->toBeTrue();
+    });
+
+    it('recording-exists queries carry their result callback ids', function (): void {
+        $tl = new Timeline($this->ffi);
+        expect($tl->doesEventRecordingExist(2)->expectedCallbackId)->toBe(6002)
+            ->and($tl->doesGamePhaseRecordingExist('phase-1')->expectedCallbackId)->toBe(6001);
     });
 });
 

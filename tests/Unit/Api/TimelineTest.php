@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\Timeline;
+use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
 use DatananaCom\BeamworksPhp\Generated\ETimelineEventClipPriority;
 use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
@@ -245,6 +246,30 @@ describe('Timeline', function () {
 
             $call = timelineCall($ffi->calls, 'SteamAPI_ISteamTimeline_OpenOverlayToTimelineEvent');
             expect($call['args'][1])->toBe(123);
+        });
+    });
+
+    describe('recording-exists queries (async)', function () {
+        it('doesEventRecordingExist carries SteamTimelineEventRecordingExists, an uncast callId, and the event handle', function () {
+            // uint64 SteamAPICall_t above PHP_INT_MAX arrives as a float; must not be (int) cast.
+            $raw = 9.2233720368548e18;
+            $ffi = makeTimelineFfi(['SteamAPI_ISteamTimeline_DoesEventRecordingExist' => fn () => $raw]);
+
+            $handle = (new Timeline($ffi))->doesEventRecordingExist(777);
+
+            expect($handle)->toBeInstanceOf(CallResultHandle::class)
+                ->and($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(6002);
+            expect(timelineCall($ffi->calls, 'SteamAPI_ISteamTimeline_DoesEventRecordingExist')['args'][1])->toBe(777);
+        });
+
+        it('doesGamePhaseRecordingExist carries SteamTimelineGamePhaseRecordingExists and the phase id', function () {
+            $ffi = makeTimelineFfi(['SteamAPI_ISteamTimeline_DoesGamePhaseRecordingExist' => fn () => 5]);
+
+            $handle = (new Timeline($ffi))->doesGamePhaseRecordingExist('phase-abc');
+
+            expect($handle->expectedCallbackId)->toBe(6001);
+            expect(timelineCall($ffi->calls, 'SteamAPI_ISteamTimeline_DoesGamePhaseRecordingExist')['args'][1])->toBe('phase-abc');
         });
     });
 });

@@ -25,4 +25,6 @@ enum SteamCallbackId: int
     case StopPlaytimeTrackingResult = 3411;
     case AddUGCDependencyResult = 3412;
     case RemoveUGCDependencyResult = 3413;
+    case SteamTimelineGamePhaseRecordingExists = 6001;
+    case SteamTimelineEventRecordingExists = 6002;
 }

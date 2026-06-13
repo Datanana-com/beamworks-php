@@ -190,4 +190,14 @@ describe('RemotePlay', function () {
             expect((new RemotePlay($ffi))->sendRemotePlayTogetherInvite(new SteamId(1)))->toBeFalse();
         });
     });
+
+    describe('getSessionGuestId()', function () {
+        it('returns the guest id as int and forwards the session id', function () {
+            $ffi = makeRemotePlayFfi(['SteamAPI_ISteamRemotePlay_GetSessionGuestID' => fn () => 4242]);
+            expect((new RemotePlay($ffi))->getSessionGuestId(100))->toBe(4242);
+
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamRemotePlay_GetSessionGuestID'))[0];
+            expect($call['args'][1])->toBe(100);
+        });
+    });
 });

@@ -58,6 +58,12 @@ final class RemotePlay
         return new SteamId((int) $raw);
     }
 
+    /** Returns the Remote Play Together guest id for the session (0 if not a guest session). */
+    public function getSessionGuestId(int $sessionId): int
+    {
+        return (int) $this->ffi->call('SteamAPI_ISteamRemotePlay_GetSessionGuestID', $this->self, $sessionId);
+    }
+
     /**
      * Returns the client device name for the given session, or '' if the session
      * id is not valid (Steam returns a NULL pointer for an unknown session).
