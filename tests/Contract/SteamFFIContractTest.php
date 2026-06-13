@@ -34,8 +34,10 @@ use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Generated\AudioPlayback_Status;
+use DatananaCom\BeamworksPhp\Generated\EFriendRelationship;
 use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
 use DatananaCom\BeamworksPhp\Generated\EParentalFeature;
+use DatananaCom\BeamworksPhp\Generated\EPersonaState;
 use DatananaCom\BeamworksPhp\Generated\ERemoteStoragePublishedFileVisibility;
 use DatananaCom\BeamworksPhp\Generated\EResult;
 use DatananaCom\BeamworksPhp\Generated\ESteamDeviceFormFactor;
@@ -80,6 +82,29 @@ const char *SteamAPI_ISteamFriends_GetPersonaName(void *self);
 const char *SteamAPI_ISteamFriends_GetFriendPersonaName(void *self, uint64_t steamIDFriend);
 int SteamAPI_ISteamFriends_GetFriendCount(void *self, int iFriendFlags);
 uint64_t SteamAPI_ISteamFriends_GetFriendByIndex(void *self, int iFriend, int iFriendFlags);
+typedef int EPersonaState;
+typedef int EFriendRelationship;
+typedef int EActivateGameOverlayToWebPageMode;
+typedef struct FriendGameInfo_t {
+    uint64_t m_gameID;
+    uint32_t m_unGameIP;
+    uint16_t m_usGamePort;
+    uint16_t m_usQueryPort;
+    uint64_t m_steamIDLobby;
+} FriendGameInfo_t;
+EPersonaState SteamAPI_ISteamFriends_GetPersonaState(void *self);
+EFriendRelationship SteamAPI_ISteamFriends_GetFriendRelationship(void *self, uint64_t steamIDFriend);
+EPersonaState SteamAPI_ISteamFriends_GetFriendPersonaState(void *self, uint64_t steamIDFriend);
+uint8_t SteamAPI_ISteamFriends_GetFriendGamePlayed(void *self, uint64_t steamIDFriend, FriendGameInfo_t *pFriendGameInfo);
+uint8_t SteamAPI_ISteamFriends_HasFriend(void *self, uint64_t steamIDFriend, int iFriendFlags);
+void SteamAPI_ISteamFriends_ActivateGameOverlay(void *self, const char *pchDialog);
+void SteamAPI_ISteamFriends_ActivateGameOverlayToUser(void *self, const char *pchDialog, uint64_t steamID);
+void SteamAPI_ISteamFriends_ActivateGameOverlayToWebPage(void *self, const char *pchURL, EActivateGameOverlayToWebPageMode eMode);
+uint8_t SteamAPI_ISteamFriends_RequestUserInformation(void *self, uint64_t steamIDUser, uint8_t bRequireNameOnly);
+uint8_t SteamAPI_ISteamFriends_SetRichPresence(void *self, const char *pchKey, const char *pchValue);
+void SteamAPI_ISteamFriends_ClearRichPresence(void *self);
+const char *SteamAPI_ISteamFriends_GetFriendRichPresence(void *self, uint64_t steamIDFriend, const char *pchKey);
+uint8_t SteamAPI_ISteamFriends_InviteUserToGame(void *self, uint64_t steamIDFriend, const char *pchConnectString);
 
 void *SteamAPI_SteamUserStats_v013(void);
 uint8_t SteamAPI_ISteamUserStats_GetStatInt32(void *self, const char *pchName, int32_t *pData);
@@ -424,6 +449,45 @@ describe('Friends', function (): void {
         $friends = new Friends($this->ffi);
         $list = $friends->getFriends();
         expect($list)->toHaveCount(2);
+    });
+});
+
+describe('Friends backfill', function (): void {
+    it('getPersonaState / getFriendPersonaState decode EPersonaState', function (): void {
+        $f = new Friends($this->ffi);
+        expect($f->getPersonaState())->toBe(EPersonaState::Online)                       // shim returns 1
+            ->and($f->getFriendPersonaState(SteamId::fromInt(5)))->toBe(EPersonaState::Away); // 3
+    });
+
+    it('getFriendRelationship decodes EFriendRelationship', function (): void {
+        expect((new Friends($this->ffi))->getFriendRelationship(SteamId::fromInt(5)))->toBe(EFriendRelationship::Friend);
+    });
+
+    it('getFriendGamePlayed fills a FriendGameInfo_t struct; null when not in a game', function (): void {
+        $f = new Friends($this->ffi);
+
+        $info = $f->getFriendGamePlayed(SteamId::fromInt(5));
+        expect($info)->not->toBeNull();
+        expect($info->gameId)->toBe(480)
+            ->and($info->gameIp)->toBe(0x7F000001)
+            ->and($info->gamePort)->toBe(27015)
+            ->and($info->queryPort)->toBe(27016)
+            ->and($info->lobbySteamId)->toBe(PHP_INT_MIN + 1); // high-bit uint64 wraparound
+
+        expect($f->getFriendGamePlayed(SteamId::fromInt(0)))->toBeNull(); // id 0 -> not in a game
+    });
+
+    it('hasFriend, rich presence, invites and overlay calls round-trip', function (): void {
+        $f = new Friends($this->ffi);
+
+        expect($f->hasFriend(SteamId::fromInt(5)))->toBeTrue()
+            ->and($f->setRichPresence('status', 'In menu'))->toBeTrue()
+            ->and($f->getFriendRichPresence(SteamId::fromInt(5), 'status'))->toBe('in-game')
+            ->and($f->requestUserInformation(SteamId::fromInt(5), true))->toBeTrue()
+            ->and($f->inviteUserToGame(SteamId::fromInt(5), '+connect x'))->toBeTrue();
+
+        $f->clearRichPresence();                 // void
+        $f->activateGameOverlay('friends');      // void — must not throw
     });
 });
 

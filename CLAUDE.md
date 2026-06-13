@@ -208,9 +208,11 @@ The ~14-interface client-facing target is met — **no new interfaces remain**. 
 1. Method-level backfill of the partial wrappers as consumers need them (see below).
 2. UGC remaining niche getters — additional-previews, content-descriptors, key-value-tag/children getters, playtime-stats — plus the per-interface methods deferred above. (Catalog query, item creation/publishing, and engagement ops — votes/favorites/dependencies — all landed.)
 
-**Method-level backfill** (separate track from new interfaces): Implemented
-wrappers cover only high-value methods (e.g. Friends 5/78, User 3/33). Fill gaps
-as consumers need them, not speculatively.
+**Method-level backfill** (separate track from new interfaces): a high-value
+pass has been run — `Friends` now covers persona/relationship state, rich
+presence, overlay activation, game-played and invites (17/78). Remaining gaps
+are deprecated/niche/heavy-infra; fill them as consumers need them, not
+speculatively.
 
 **Non-goals** (out of scope; candidates for a future separate package): dedicated
 server (`GameServer`, `GameServerStats`); networking (`NetworkingSockets`,

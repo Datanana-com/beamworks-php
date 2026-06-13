@@ -121,6 +121,42 @@ uint64_t SteamAPI_ISteamFriends_GetFriendByIndex(void *self, int iFriend, int iF
     return 76561198000000002ULL + (uint64_t)iFriend;
 }
 
+/* --- Friends backfill: persona/relationship state, overlay, rich presence --- */
+
+typedef struct FriendGameInfo_t {
+    uint64_t m_gameID;
+    uint32_t m_unGameIP;
+    uint16_t m_usGamePort;
+    uint16_t m_usQueryPort;
+    uint64_t m_steamIDLobby;
+} FriendGameInfo_t;
+
+int SteamAPI_ISteamFriends_GetPersonaState(void *self) { (void)self; return 1; /* Online */ }
+int SteamAPI_ISteamFriends_GetFriendRelationship(void *self, uint64_t id) { (void)self; (void)id; return 3; /* Friend */ }
+int SteamAPI_ISteamFriends_GetFriendPersonaState(void *self, uint64_t id) { (void)self; (void)id; return 3; /* Away */ }
+
+uint8_t SteamAPI_ISteamFriends_GetFriendGamePlayed(void *self, uint64_t id, FriendGameInfo_t *p)
+{
+    (void)self;
+    if (id == 0 || !p) return 0; /* not in a game */
+    p->m_gameID = 480ULL;
+    p->m_unGameIP = 0x7F000001U; /* 127.0.0.1 */
+    p->m_usGamePort = 27015;
+    p->m_usQueryPort = 27016;
+    p->m_steamIDLobby = 0x8000000000000001ULL; /* high bit -> wraparound int */
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamFriends_HasFriend(void *self, uint64_t id, int flags) { (void)self; (void)id; (void)flags; return 1; }
+void SteamAPI_ISteamFriends_ActivateGameOverlay(void *self, const char *d) { (void)self; (void)d; }
+void SteamAPI_ISteamFriends_ActivateGameOverlayToUser(void *self, const char *d, uint64_t id) { (void)self; (void)d; (void)id; }
+void SteamAPI_ISteamFriends_ActivateGameOverlayToWebPage(void *self, const char *u, int mode) { (void)self; (void)u; (void)mode; }
+uint8_t SteamAPI_ISteamFriends_RequestUserInformation(void *self, uint64_t id, uint8_t nameOnly) { (void)self; (void)id; (void)nameOnly; return 1; }
+uint8_t SteamAPI_ISteamFriends_SetRichPresence(void *self, const char *k, const char *v) { (void)self; (void)k; (void)v; return 1; }
+void SteamAPI_ISteamFriends_ClearRichPresence(void *self) { (void)self; }
+const char *SteamAPI_ISteamFriends_GetFriendRichPresence(void *self, uint64_t id, const char *k) { (void)self; (void)id; (void)k; return "in-game"; }
+uint8_t SteamAPI_ISteamFriends_InviteUserToGame(void *self, uint64_t id, const char *cs) { (void)self; (void)id; (void)cs; return 1; }
+
 /* ----------------------------------------------------- ISteamUserStats */
 
 void *SteamAPI_SteamUserStats_v013(void) { return &_fake_self; }
