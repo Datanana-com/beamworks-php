@@ -915,6 +915,47 @@ SteamAPICall_t SteamAPI_ISteamUGC_RemoveDependency(void *self, PublishedFileId_t
     return parent;
 }
 
+/* --- UGC query getters (key-value tags, children) + playtime tracking --- */
+
+uint32_t SteamAPI_ISteamUGC_GetQueryUGCNumKeyValueTags(void *self, UGCQueryHandle_t h, uint32_t index)
+{
+    (void)self; (void)h; (void)index;
+    return 2;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCKeyValueTag(void *self, UGCQueryHandle_t h, uint32_t index, uint32_t kvIndex, char *pchKey, uint32_t ksz, char *pchValue, uint32_t vsz)
+{
+    (void)self; (void)h; (void)index;
+    if (kvIndex != 0 || !pchKey || ksz == 0 || !pchValue || vsz == 0) return 0;
+    strncpy(pchKey, "difficulty", ksz - 1);
+    pchKey[ksz - 1] = '\0';
+    strncpy(pchValue, "hard", vsz - 1);
+    pchValue[vsz - 1] = '\0';
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryFirstUGCKeyValueTag(void *self, UGCQueryHandle_t h, uint32_t index, const char *pchKey, char *pchValue, uint32_t vsz)
+{
+    (void)self; (void)h; (void)index;
+    if (!pchKey || !pchValue || vsz == 0 || strcmp(pchKey, "difficulty") != 0) return 0;
+    strncpy(pchValue, "hard", vsz - 1);
+    pchValue[vsz - 1] = '\0';
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCChildren(void *self, UGCQueryHandle_t h, uint32_t index, PublishedFileId_t *pvec, uint32_t cMax)
+{
+    (void)self; (void)h; (void)index;
+    if (!pvec) return 0;
+    if (cMax >= 1) pvec[0] = 111ULL;
+    if (cMax >= 2) pvec[1] = 222ULL;
+    return 1;
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_StartPlaytimeTracking(void *self, PublishedFileId_t *pvec, uint32_t n) { (void)self; (void)pvec; (void)n; return 100ULL; }
+SteamAPICall_t SteamAPI_ISteamUGC_StopPlaytimeTracking(void *self, PublishedFileId_t *pvec, uint32_t n) { (void)self; (void)pvec; (void)n; return 200ULL; }
+SteamAPICall_t SteamAPI_ISteamUGC_StopPlaytimeTrackingForAllItems(void *self) { (void)self; return 300ULL; }
+
 /* --------------------- New client-facing interfaces (Music, ParentalSettings,
    Screenshots, RemotePlay, Timeline, Input)
 

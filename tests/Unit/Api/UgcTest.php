@@ -474,6 +474,48 @@ describe('Ugc', function () {
             expect((new Ugc($ffi))->removeDependency(10, 20)->expectedCallbackId)->toBe(3413);
         });
     });
+
+    describe('query getters + playtime', function () {
+        it('getQueryUgcNumKeyValueTags returns the count and forwards handle + index', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetQueryUGCNumKeyValueTags' => fn () => 4]);
+            expect((new Ugc($ffi))->getQueryUgcNumKeyValueTags(new UgcQueryHandle(7), 2))->toBe(4);
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_GetQueryUGCNumKeyValueTags');
+            expect($call['args'][1])->toBe(7)->and($call['args'][2])->toBe(2);
+        });
+
+        it('getQueryUgcKeyValueTag returns null when the pair is unavailable', function () {
+            $ffi = makeUgcFfi(); // GetQueryUGCKeyValueTag defaults to 0
+            expect((new Ugc($ffi))->getQueryUgcKeyValueTag(new UgcQueryHandle(1), 0, 0))->toBeNull();
+        });
+
+        it('getQueryFirstUgcKeyValueTag returns null when the key is absent', function () {
+            $ffi = makeUgcFfi();
+            expect((new Ugc($ffi))->getQueryFirstUgcKeyValueTag(new UgcQueryHandle(1), 0, 'k'))->toBeNull();
+        });
+
+        it('getQueryUgcChildren returns [] without allocating when the count is zero', function () {
+            $ffi = makeUgcFfi();
+            expect((new Ugc($ffi))->getQueryUgcChildren(new UgcQueryHandle(1), 0, 0))->toBe([]);
+            expect(ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_GetQueryUGCChildren'))->toBeNull();
+        });
+
+        it('start/stopPlaytimeTracking throw for an empty id list (FFI cannot allocate a 0-length array)', function () {
+            $ffi = makeUgcFfi();
+            $ugc = new Ugc($ffi);
+            expect(fn () => $ugc->startPlaytimeTracking([]))->toThrow(InvalidArgumentException::class);
+            expect(fn () => $ugc->stopPlaytimeTracking([]))->toThrow(InvalidArgumentException::class);
+        });
+
+        it('stopPlaytimeTrackingForAllItems carries StopPlaytimeTrackingResult and an uncast callId', function () {
+            $raw = 9.2233720368548e18;
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_StopPlaytimeTrackingForAllItems' => fn () => $raw]);
+            $handle = (new Ugc($ffi))->stopPlaytimeTrackingForAllItems();
+
+            expect($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(3411);
+        });
+    });
 });
 
 describe('ItemState', function () {

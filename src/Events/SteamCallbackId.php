@@ -21,6 +21,8 @@ enum SteamCallbackId: int
     case UserFavoriteItemsListChanged = 3407;
     case SetUserItemVoteResult = 3408;
     case GetUserItemVoteResult = 3409;
+    case StartPlaytimeTrackingResult = 3410;
+    case StopPlaytimeTrackingResult = 3411;
     case AddUGCDependencyResult = 3412;
     case RemoveUGCDependencyResult = 3413;
 }

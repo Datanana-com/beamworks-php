@@ -29,6 +29,7 @@ use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\Dto\ScreenshotHandle;
 use DatananaCom\BeamworksPhp\Dto\SteamId;
+use DatananaCom\BeamworksPhp\Dto\UgcKeyValueTag;
 use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
 use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
@@ -272,6 +273,13 @@ SteamAPICall_t SteamAPI_ISteamUGC_AddItemToFavorites(void *self, AppId_t nAppId,
 SteamAPICall_t SteamAPI_ISteamUGC_RemoveItemFromFavorites(void *self, AppId_t nAppId, PublishedFileId_t nPublishedFileID);
 SteamAPICall_t SteamAPI_ISteamUGC_AddDependency(void *self, PublishedFileId_t nParentPublishedFileID, PublishedFileId_t nChildPublishedFileID);
 SteamAPICall_t SteamAPI_ISteamUGC_RemoveDependency(void *self, PublishedFileId_t nParentPublishedFileID, PublishedFileId_t nChildPublishedFileID);
+uint32_t SteamAPI_ISteamUGC_GetQueryUGCNumKeyValueTags(void *self, UGCQueryHandle_t handle, uint32_t index);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCKeyValueTag(void *self, UGCQueryHandle_t handle, uint32_t index, uint32_t keyValueTagIndex, char *pchKey, uint32_t cchKeySize, char *pchValue, uint32_t cchValueSize);
+uint8_t SteamAPI_ISteamUGC_GetQueryFirstUGCKeyValueTag(void *self, UGCQueryHandle_t handle, uint32_t index, const char *pchKey, char *pchValue, uint32_t cchValueSize);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCChildren(void *self, UGCQueryHandle_t handle, uint32_t index, PublishedFileId_t *pvecPublishedFileID, uint32_t cMaxEntries);
+SteamAPICall_t SteamAPI_ISteamUGC_StartPlaytimeTracking(void *self, PublishedFileId_t *pvecPublishedFileID, uint32_t unNumPublishedFileIDs);
+SteamAPICall_t SteamAPI_ISteamUGC_StopPlaytimeTracking(void *self, PublishedFileId_t *pvecPublishedFileID, uint32_t unNumPublishedFileIDs);
+SteamAPICall_t SteamAPI_ISteamUGC_StopPlaytimeTrackingForAllItems(void *self);
 
 typedef unsigned long long CSteamID;
 typedef unsigned int ScreenshotHandle;
@@ -972,6 +980,36 @@ describe('Ugc engagement', function (): void {
             ->and($add->callId)->toBe(10)    // shim echoes parent -> arg order proof
             ->and($rem->expectedCallbackId)->toBe(3413)
             ->and($rem->callId)->toBe(11);
+    });
+});
+
+describe('Ugc query getters + playtime', function (): void {
+    it('reads key-value tags by index and by key', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcQueryHandle(7);
+
+        expect($ugc->getQueryUgcNumKeyValueTags($h, 0))->toBe(2);
+
+        $kv = $ugc->getQueryUgcKeyValueTag($h, 0, 0);
+        expect($kv)->toBeInstanceOf(UgcKeyValueTag::class)
+            ->and($kv->key)->toBe('difficulty')
+            ->and($kv->value)->toBe('hard');
+        expect($ugc->getQueryUgcKeyValueTag($h, 0, 9))->toBeNull(); // out of range
+
+        expect($ugc->getQueryFirstUgcKeyValueTag($h, 0, 'difficulty'))->toBe('hard');
+        expect($ugc->getQueryFirstUgcKeyValueTag($h, 0, 'missing'))->toBeNull();
+    });
+
+    it('reads a result row\'s children ids', function (): void {
+        $children = (new Ugc($this->ffi))->getQueryUgcChildren(new UgcQueryHandle(7), 0, 2);
+        expect($children)->toBe([111, 222]);
+    });
+
+    it('playtime tracking calls carry their result callback ids', function (): void {
+        $ugc = new Ugc($this->ffi);
+        expect($ugc->startPlaytimeTracking([1, 2])->expectedCallbackId)->toBe(3410)
+            ->and($ugc->stopPlaytimeTracking([1])->expectedCallbackId)->toBe(3411)
+            ->and($ugc->stopPlaytimeTrackingForAllItems()->expectedCallbackId)->toBe(3411);
     });
 });
 

@@ -10,6 +10,7 @@ use DatananaCom\BeamworksPhp\Dto\ItemInstallInfo;
 use DatananaCom\BeamworksPhp\Dto\ItemState;
 use DatananaCom\BeamworksPhp\Dto\ItemUpdateProgress;
 use DatananaCom\BeamworksPhp\Dto\UgcDetails;
+use DatananaCom\BeamworksPhp\Dto\UgcKeyValueTag;
 use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
 use DatananaCom\BeamworksPhp\Dto\UgcUpdateHandle;
 use DatananaCom\BeamworksPhp\Events\SteamCallbackId;
@@ -450,6 +451,78 @@ final class Ugc
         return $ok === 0 ? null : (int) $value->cdata;
     }
 
+    /** Number of developer key-value tags on a result row. */
+    public function getQueryUgcNumKeyValueTags(UgcQueryHandle $handle, int $index): int
+    {
+        return (int) $this->ffi->call('SteamAPI_ISteamUGC_GetQueryUGCNumKeyValueTags', $this->self, $handle->value, $index);
+    }
+
+    /**
+     * The key-value tag at $keyValueTagIndex on a result row, or null if out of
+     * range. Requires setReturnKeyValueTags() before the query was sent.
+     */
+    public function getQueryUgcKeyValueTag(UgcQueryHandle $handle, int $index, int $keyValueTagIndex): ?UgcKeyValueTag
+    {
+        $key = $this->ffi->newCdata('char[256]');
+        $value = $this->ffi->newCdata('char[256]');
+        $ok = $this->ffi->call(
+            'SteamAPI_ISteamUGC_GetQueryUGCKeyValueTag',
+            $this->self,
+            $handle->value,
+            $index,
+            $keyValueTagIndex,
+            $key,
+            256,
+            $value,
+            256,
+        );
+
+        return $ok === 0 ? null : new UgcKeyValueTag($this->ffi->toString($key), $this->ffi->toString($value));
+    }
+
+    /** Value of the first key-value tag matching $key on a result row, or null if absent. */
+    public function getQueryFirstUgcKeyValueTag(UgcQueryHandle $handle, int $index, string $key): ?string
+    {
+        $value = $this->ffi->newCdata('char[256]');
+        $ok = $this->ffi->call(
+            'SteamAPI_ISteamUGC_GetQueryFirstUGCKeyValueTag',
+            $this->self,
+            $handle->value,
+            $index,
+            $key,
+            $value,
+            256,
+        );
+
+        return $ok === 0 ? null : $this->ffi->toString($value);
+    }
+
+    /**
+     * Published-file ids of a result row's children (collection members). Pass the
+     * row's child count (UgcDetails::$numChildren); requires setReturnChildren().
+     *
+     * @return list<int>
+     */
+    public function getQueryUgcChildren(UgcQueryHandle $handle, int $index, int $numChildren): array
+    {
+        if ($numChildren <= 0) {
+            return []; // PublishedFileId_t[0] is illegal in FFI
+        }
+
+        $array = $this->ffi->newCdata("PublishedFileId_t[{$numChildren}]");
+        $ok = $this->ffi->call('SteamAPI_ISteamUGC_GetQueryUGCChildren', $this->self, $handle->value, $index, $array, $numChildren);
+        if ($ok === 0) {
+            return [];
+        }
+
+        $ids = [];
+        for ($i = 0; $i < $numChildren; $i++) {
+            $ids[] = (int) $array[$i];
+        }
+
+        return $ids;
+    }
+
     /**
      * Release a query handle and its results. Call once per Create*Query*Request,
      * after reading the rows. Returns false if the handle was invalid.
@@ -674,5 +747,62 @@ final class Ugc
         $callId = $this->ffi->call('SteamAPI_ISteamUGC_RemoveDependency', $this->self, $parentPublishedFileId, $childPublishedFileId);
 
         return new CallResultHandle($callId, SteamCallbackId::RemoveUGCDependencyResult->value);
+    }
+
+    // ── Playtime tracking ───────────────────────────────────────────────────
+    //
+    // Feeds Steam's community popularity ranking. Async; each returns a
+    // CallResultHandle. Register it with the running SteamClient.
+
+    /**
+     * Begin recording playtime for a set of items. Resolves to
+     * StartPlaytimeTrackingResult_t.
+     *
+     * @param  list<int>  $publishedFileIds  must be non-empty
+     */
+    public function startPlaytimeTracking(array $publishedFileIds): CallResultHandle
+    {
+        return $this->playtimeTracking('SteamAPI_ISteamUGC_StartPlaytimeTracking', $publishedFileIds, SteamCallbackId::StartPlaytimeTrackingResult);
+    }
+
+    /**
+     * Stop recording playtime for a set of items. Resolves to
+     * StopPlaytimeTrackingResult_t.
+     *
+     * @param  list<int>  $publishedFileIds  must be non-empty
+     */
+    public function stopPlaytimeTracking(array $publishedFileIds): CallResultHandle
+    {
+        return $this->playtimeTracking('SteamAPI_ISteamUGC_StopPlaytimeTracking', $publishedFileIds, SteamCallbackId::StopPlaytimeTrackingResult);
+    }
+
+    /** Stop playtime tracking for every tracked item at once. Resolves to StopPlaytimeTrackingResult_t. */
+    public function stopPlaytimeTrackingForAllItems(): CallResultHandle
+    {
+        $callId = $this->ffi->call('SteamAPI_ISteamUGC_StopPlaytimeTrackingForAllItems', $this->self);
+
+        return new CallResultHandle($callId, SteamCallbackId::StopPlaytimeTrackingResult->value);
+    }
+
+    /**
+     * @param  list<int>  $publishedFileIds
+     */
+    private function playtimeTracking(string $fn, array $publishedFileIds, SteamCallbackId $resultCallback): CallResultHandle
+    {
+        $count = count($publishedFileIds);
+        if ($count === 0) {
+            throw new \InvalidArgumentException("{$fn} requires at least one published-file id.");
+        }
+
+        $array = $this->ffi->newCdata("PublishedFileId_t[{$count}]");
+        $i = 0;
+        foreach ($publishedFileIds as $id) {
+            $array[$i++] = $id;
+        }
+
+        // uint64 SteamAPICall_t — do NOT (int) cast (see subscribeItem()).
+        $callId = $this->ffi->call($fn, $this->self, $array, $count);
+
+        return new CallResultHandle($callId, $resultCallback->value);
     }
 }
