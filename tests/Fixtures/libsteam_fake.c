@@ -90,6 +90,20 @@ uint32_t SteamAPI_ISteamUser_GetAuthTicketForWebApi(void *self, const char *pchI
     return 42;
 }
 
+uint32_t SteamAPI_ISteamUser_GetAuthSessionTicket(void *self, void *pTicket, int cbMaxTicket, uint32_t *pcbTicket, const void *pIdentity)
+{
+    (void)self;
+    (void)pIdentity;
+    const char *blob = "AUTHTICKETBYTES";
+    int n = (int)strlen(blob);
+    if (n > cbMaxTicket) n = cbMaxTicket;
+    if (pTicket && n > 0) memcpy(pTicket, blob, (size_t)n);
+    if (pcbTicket) *pcbTicket = (uint32_t)n;
+    return 1234U; /* HAuthTicket */
+}
+
+void SteamAPI_ISteamUser_CancelAuthTicket(void *self, uint32_t h) { (void)self; (void)h; }
+
 /* ------------------------------------------------------- ISteamFriends */
 
 void *SteamAPI_SteamFriends_v018(void) { return &_fake_self; }

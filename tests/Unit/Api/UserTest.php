@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DatananaCom\BeamworksPhp\Api\User;
+use DatananaCom\BeamworksPhp\Dto\AuthSessionTicket;
 use DatananaCom\BeamworksPhp\Dto\AuthTicketHandle;
 use DatananaCom\BeamworksPhp\Dto\SteamId;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
@@ -123,6 +124,38 @@ describe('User', function () {
             $ticket = $user->getAuthTicketForWebApi();
 
             expect($ticket->isValid())->toBeFalse();
+        });
+    });
+
+    describe('getAuthSessionTicket()', function () {
+        it('returns the handle, forwards a null identity + max size, empty ticket when size is 0', function () {
+            $ffi = makeUserFfi(['SteamAPI_ISteamUser_GetAuthSessionTicket' => fn () => 7]);
+
+            $ticket = (new User($ffi))->getAuthSessionTicket();
+
+            expect($ticket)->toBeInstanceOf(AuthSessionTicket::class)
+                ->and($ticket->handle)->toBe(7)
+                ->and($ticket->isValid())->toBeTrue()
+                ->and($ticket->ticket)->toBe(''); // mock size 0 -> empty bytes
+
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamUser_GetAuthSessionTicket'))[0];
+            expect($call['args'][2])->toBe(1024)    // cbMaxTicket
+                ->and($call['args'][4])->toBeNull(); // null SteamNetworkingIdentity
+        });
+
+        it('returns an invalid ticket when the handle is 0', function () {
+            $ffi = makeUserFfi(); // GetAuthSessionTicket defaults to 0
+            expect((new User($ffi))->getAuthSessionTicket()->isValid())->toBeFalse();
+        });
+    });
+
+    describe('cancelAuthTicket()', function () {
+        it('forwards the handle to the flat fn', function () {
+            $ffi = makeUserFfi();
+            (new User($ffi))->cancelAuthTicket(42);
+
+            $call = array_values(array_filter($ffi->calls, fn ($c) => $c['fn'] === 'SteamAPI_ISteamUser_CancelAuthTicket'))[0];
+            expect($call['args'][1])->toBe(42);
         });
     });
 });

@@ -76,6 +76,8 @@ unsigned int SteamAPI_ISteamUser_GetHSteamUser(void *self);
 uint8_t SteamAPI_ISteamUser_BLoggedOn(void *self);
 uint64_t SteamAPI_ISteamUser_GetSteamID(void *self);
 uint32_t SteamAPI_ISteamUser_GetAuthTicketForWebApi(void *self, const char *pchIdentity);
+uint32_t SteamAPI_ISteamUser_GetAuthSessionTicket(void *self, void *pTicket, int cbMaxTicket, uint32_t *pcbTicket, const void *pSteamNetworkingIdentity);
+void SteamAPI_ISteamUser_CancelAuthTicket(void *self, uint32_t hAuthTicket);
 
 void *SteamAPI_SteamFriends_v018(void);
 const char *SteamAPI_ISteamFriends_GetPersonaName(void *self);
@@ -431,6 +433,19 @@ describe('User', function (): void {
         $ticket = $user->getAuthTicketForWebApi('test');
         expect($ticket->handle)->toBeGreaterThan(0);
         expect($ticket->isValid())->toBeTrue();
+    });
+
+    it('getAuthSessionTicket() returns the handle and ticket bytes via the out-params', function (): void {
+        $ticket = (new User($this->ffi))->getAuthSessionTicket();
+
+        expect($ticket->handle)->toBe(1234)
+            ->and($ticket->isValid())->toBeTrue()
+            ->and($ticket->ticket)->toBe('AUTHTICKETBYTES'); // shim fills buffer + size out-param
+    });
+
+    it('cancelAuthTicket() does not throw', function (): void {
+        (new User($this->ffi))->cancelAuthTicket(1234);
+        expect(true)->toBeTrue();
     });
 });
 
