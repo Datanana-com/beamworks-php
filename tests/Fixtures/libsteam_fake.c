@@ -602,6 +602,164 @@ void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend)
     (void)bSuspend;
 }
 
+/* ------------------------------------------------------------ ISteamUGC catalog query
+
+   Second-pass read flow. Create*Query* hand out deterministic handles (one with
+   the high bit set to prove uint64 -> wraparound-int round-tripping); the detail
+   getter fills a SteamUGCDetails_t with representative scalar/string/bool/float
+   values; statistic + tag getters cover uint64 out-params and char buffers. */
+
+typedef unsigned long long UGCQueryHandle_t;
+typedef unsigned long long UGCHandle_t;
+typedef unsigned int AppId_t;
+typedef unsigned int AccountID_t;
+
+typedef struct SteamUGCDetails_t {
+    PublishedFileId_t m_nPublishedFileId;
+    int32_t m_eResult;
+    int32_t m_eFileType;
+    AppId_t m_nCreatorAppID;
+    AppId_t m_nConsumerAppID;
+    char m_rgchTitle[129];
+    char m_rgchDescription[8000];
+    uint64_t m_ulSteamIDOwner;
+    uint32_t m_rtimeCreated;
+    uint32_t m_rtimeUpdated;
+    uint32_t m_rtimeAddedToUserList;
+    int32_t m_eVisibility;
+    uint8_t m_bBanned;
+    uint8_t m_bAcceptedForUse;
+    uint8_t m_bTagsTruncated;
+    char m_rgchTags[1025];
+    UGCHandle_t m_hFile;
+    UGCHandle_t m_hPreviewFile;
+    char m_pchFileName[260];
+    int32_t m_nFileSize;
+    int32_t m_nPreviewFileSize;
+    char m_rgchURL[256];
+    uint32_t m_unVotesUp;
+    uint32_t m_unVotesDown;
+    float m_flScore;
+    uint32_t m_unNumChildren;
+    uint64_t m_ulTotalFilesSize;
+} SteamUGCDetails_t;
+
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryUserUGCRequest(void *self, AccountID_t unAccountID, int eListType, int eMatchingUGCType, int eSortOrder, AppId_t nCreatorAppID, AppId_t nConsumerAppID, uint32_t unPage)
+{
+    (void)self; (void)unAccountID; (void)eListType; (void)eMatchingUGCType;
+    (void)eSortOrder; (void)nCreatorAppID; (void)nConsumerAppID; (void)unPage;
+    return 0xABULL;
+}
+
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage(void *self, int eQueryType, int eMatchingUGCType, AppId_t nCreatorAppID, AppId_t nConsumerAppID, uint32_t unPage)
+{
+    (void)self; (void)eQueryType; (void)eMatchingUGCType;
+    (void)nCreatorAppID; (void)nConsumerAppID; (void)unPage;
+    return 0x8000000000000005ULL; /* high bit -> wraparound int */
+}
+
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest(void *self, PublishedFileId_t *pvec, uint32_t n)
+{
+    (void)self;
+    if (!pvec || n < 1) return 0;
+    return pvec[0]; /* echo element 0 to prove array marshalling */
+}
+
+SteamAPICall_t SteamAPI_ISteamUGC_SendQueryUGCRequest(void *self, UGCQueryHandle_t handle)
+{
+    (void)self; (void)handle;
+    return 55ULL;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCResult(void *self, UGCQueryHandle_t handle, uint32_t index, SteamUGCDetails_t *p)
+{
+    (void)self; (void)handle;
+    if (index != 0 || !p) return 0;
+    memset(p, 0, sizeof(*p));
+    p->m_nPublishedFileId = 0x8000000000000001ULL;
+    p->m_eResult = 1;
+    p->m_eFileType = 0;
+    p->m_nCreatorAppID = 480;
+    p->m_nConsumerAppID = 480;
+    strcpy(p->m_rgchTitle, "My Map");
+    strcpy(p->m_rgchDescription, "A cool map");
+    p->m_ulSteamIDOwner = 76561197960265728ULL;
+    p->m_rtimeCreated = 1600000000U;
+    p->m_rtimeUpdated = 1610000000U;
+    p->m_eVisibility = 0;
+    p->m_bBanned = 0;
+    p->m_bAcceptedForUse = 1;
+    p->m_bTagsTruncated = 0;
+    strcpy(p->m_rgchTags, "coop,pvp");
+    p->m_hFile = 123ULL;
+    p->m_hPreviewFile = 456ULL;
+    strcpy(p->m_pchFileName, "map.bsp");
+    p->m_nFileSize = 2048;
+    p->m_nPreviewFileSize = 512;
+    p->m_rgchURL[0] = '\0';
+    p->m_unVotesUp = 10;
+    p->m_unVotesDown = 2;
+    p->m_flScore = 0.83f;
+    p->m_unNumChildren = 0;
+    p->m_ulTotalFilesSize = 4096ULL;
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCPreviewURL(void *self, UGCQueryHandle_t handle, uint32_t index, char *pchURL, uint32_t cch)
+{
+    (void)self; (void)handle; (void)index;
+    if (!pchURL || cch == 0) return 0;
+    strncpy(pchURL, "http://preview/1", cch - 1);
+    pchURL[cch - 1] = '\0';
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCMetadata(void *self, UGCQueryHandle_t handle, uint32_t index, char *pch, uint32_t cch)
+{
+    (void)self; (void)handle; (void)index;
+    if (!pch || cch == 0) return 0;
+    strncpy(pch, "meta-blob", cch - 1);
+    pch[cch - 1] = '\0';
+    return 1;
+}
+
+uint32_t SteamAPI_ISteamUGC_GetQueryUGCNumTags(void *self, UGCQueryHandle_t handle, uint32_t index)
+{
+    (void)self; (void)handle; (void)index;
+    return 2;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCTag(void *self, UGCQueryHandle_t handle, uint32_t index, uint32_t indexTag, char *pch, uint32_t cch)
+{
+    (void)self; (void)handle; (void)index;
+    if (!pch || cch == 0) return 0;
+    const char *v = indexTag == 0 ? "coop" : (indexTag == 1 ? "pvp" : 0);
+    if (!v) return 0;
+    strncpy(pch, v, cch - 1);
+    pch[cch - 1] = '\0';
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCStatistic(void *self, UGCQueryHandle_t handle, uint32_t index, int eStatType, uint64_t *pStatValue)
+{
+    (void)self; (void)handle; (void)index; (void)eStatType;
+    if (!pStatValue) return 0;
+    *pStatValue = 0x8000000000000003ULL; /* high bit -> wraparound int */
+    return 1;
+}
+
+uint8_t SteamAPI_ISteamUGC_SetSearchText(void *self, UGCQueryHandle_t handle, const char *p) { (void)self; (void)handle; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetMatchAnyTag(void *self, UGCQueryHandle_t handle, uint8_t b) { (void)self; (void)handle; (void)b; return 1; }
+uint8_t SteamAPI_ISteamUGC_AddRequiredTag(void *self, UGCQueryHandle_t handle, const char *p) { (void)self; (void)handle; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_AddExcludedTag(void *self, UGCQueryHandle_t handle, const char *p) { (void)self; (void)handle; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_AddRequiredKeyValueTag(void *self, UGCQueryHandle_t handle, const char *k, const char *v) { (void)self; (void)handle; (void)k; (void)v; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetReturnLongDescription(void *self, UGCQueryHandle_t handle, uint8_t b) { (void)self; (void)handle; (void)b; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetReturnMetadata(void *self, UGCQueryHandle_t handle, uint8_t b) { (void)self; (void)handle; (void)b; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetReturnKeyValueTags(void *self, UGCQueryHandle_t handle, uint8_t b) { (void)self; (void)handle; (void)b; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetLanguage(void *self, UGCQueryHandle_t handle, const char *p) { (void)self; (void)handle; (void)p; return 1; }
+uint8_t SteamAPI_ISteamUGC_SetAllowCachedResponse(void *self, UGCQueryHandle_t handle, uint32_t s) { (void)self; (void)handle; (void)s; return 1; }
+uint8_t SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(void *self, UGCQueryHandle_t handle) { (void)self; (void)handle; return 1; }
+
 /* --------------------- New client-facing interfaces (Music, ParentalSettings,
    Screenshots, RemotePlay, Timeline, Input)
 

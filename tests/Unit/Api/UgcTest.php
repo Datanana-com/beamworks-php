@@ -6,7 +6,13 @@ use DatananaCom\BeamworksPhp\Api\Ugc;
 use DatananaCom\BeamworksPhp\CallResult\CallResultHandle;
 use DatananaCom\BeamworksPhp\Dto\ItemDownloadInfo;
 use DatananaCom\BeamworksPhp\Dto\ItemState;
+use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFIInterface;
+use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
+use DatananaCom\BeamworksPhp\Generated\EUGCMatchingUGCType;
+use DatananaCom\BeamworksPhp\Generated\EUGCQuery;
+use DatananaCom\BeamworksPhp\Generated\EUserUGCList;
+use DatananaCom\BeamworksPhp\Generated\EUserUGCListSortOrder;
 
 /**
  * @param  array<string, callable>  $overrides  flat-fn name => closure
@@ -182,6 +188,126 @@ describe('Ugc', function () {
         it('returns [] when none are downloaded', function () {
             $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetNumDownloadedItems' => fn () => 0]);
             expect((new Ugc($ffi))->getDownloadedItems())->toBe([]);
+        });
+    });
+
+    describe('catalog query', function () {
+        it('createQueryAllUgcRequest wraps the handle and forwards enum + paging args', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage' => fn () => 777]);
+            $handle = (new Ugc($ffi))->createQueryAllUgcRequest(
+                EUGCQuery::_RankedByVote,
+                EUGCMatchingUGCType::_Items,
+                480,
+                480,
+                2,
+            );
+
+            expect($handle)->toBeInstanceOf(UgcQueryHandle::class)
+                ->and($handle->value)->toBe(777)
+                ->and($handle->isValid())->toBeTrue();
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage');
+            // args: [self, queryType, matchingType, creatorAppId, consumerAppId, page]
+            expect($call['args'][1])->toBe(0)   // _RankedByVote
+                ->and($call['args'][2])->toBe(0) // _Items
+                ->and($call['args'][3])->toBe(480)
+                ->and($call['args'][4])->toBe(480)
+                ->and($call['args'][5])->toBe(2);
+        });
+
+        it('createQueryUserUgcRequest forwards the account id, all three enums, and a default page', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_CreateQueryUserUGCRequest' => fn () => 5]);
+            (new Ugc($ffi))->createQueryUserUgcRequest(
+                99,
+                EUserUGCList::_Subscribed,
+                EUGCMatchingUGCType::_Items,
+                EUserUGCListSortOrder::_TitleAsc,
+                480,
+                480,
+            );
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_CreateQueryUserUGCRequest');
+            // args: [self, accountId, listType, matchingType, sortOrder, creatorAppId, consumerAppId, page]
+            expect($call['args'][1])->toBe(99)
+                ->and($call['args'][2])->toBe(6)   // _Subscribed
+                ->and($call['args'][3])->toBe(0)   // _Items
+                ->and($call['args'][4])->toBe(2)   // _TitleAsc
+                ->and($call['args'][5])->toBe(480)
+                ->and($call['args'][6])->toBe(480)
+                ->and($call['args'][7])->toBe(1);  // default page
+        });
+
+        it('createQueryUgcDetailsRequest returns an invalid handle for an empty list without calling FFI', function () {
+            $ffi = makeUgcFfi();
+            $handle = (new Ugc($ffi))->createQueryUgcDetailsRequest([]);
+
+            expect($handle->isValid())->toBeFalse()
+                ->and($handle->value)->toBe(-1)
+                ->and(ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest'))->toBeNull();
+        });
+
+        it('sendQueryUgcRequest returns a CallResultHandle with the query-completed id and an uncast callId', function () {
+            // uint64 SteamAPICall_t above PHP_INT_MAX arrives as a float; must not be (int) cast.
+            $raw = 9.2233720368548e18;
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_SendQueryUGCRequest' => fn () => $raw]);
+
+            $handle = (new Ugc($ffi))->sendQueryUgcRequest(new UgcQueryHandle(123));
+
+            expect($handle)->toBeInstanceOf(CallResultHandle::class)
+                ->and($handle->callId)->toBe($raw)
+                ->and($handle->expectedCallbackId)->toBe(3401);
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SendQueryUGCRequest');
+            expect($call['args'][1])->toBe(123); // handle value forwarded
+        });
+
+        it('getQueryUgcResult returns null when the row is unavailable', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetQueryUGCResult' => fn () => 0]);
+            expect((new Ugc($ffi))->getQueryUgcResult(new UgcQueryHandle(1), 0))->toBeNull();
+        });
+
+        it('string getters return null when the underlying call fails', function () {
+            $ffi = makeUgcFfi(); // every fn defaults to 0 -> failure
+            $ugc = new Ugc($ffi);
+            $h = new UgcQueryHandle(1);
+
+            expect($ugc->getQueryUgcPreviewUrl($h, 0))->toBeNull()
+                ->and($ugc->getQueryUgcMetadata($h, 0))->toBeNull()
+                ->and($ugc->getQueryUgcTag($h, 0, 0))->toBeNull();
+        });
+
+        it('getQueryUgcStatistic returns null on failure and forwards the stat enum value', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetQueryUGCStatistic' => fn () => 0]);
+            expect((new Ugc($ffi))->getQueryUgcStatistic(new UgcQueryHandle(1), 0, EItemStatistic::_NumSubscriptions))->toBeNull();
+
+            $call = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_GetQueryUGCStatistic');
+            expect($call['args'][3])->toBe(0); // _NumSubscriptions
+        });
+
+        it('filter setters forward the handle value and map non-zero to true', function () {
+            $ffi = makeUgcFfi([
+                'SteamAPI_ISteamUGC_SetMatchAnyTag' => fn () => 1,
+                'SteamAPI_ISteamUGC_AddRequiredTag' => fn () => 1,
+                'SteamAPI_ISteamUGC_SetReturnMetadata' => fn () => 1,
+            ]);
+            $ugc = new Ugc($ffi);
+            $h = new UgcQueryHandle(555);
+
+            expect($ugc->setMatchAnyTag($h, true))->toBeTrue()
+                ->and($ugc->addRequiredTag($h, 'co-op'))->toBeTrue()
+                ->and($ugc->setReturnMetadata($h, true))->toBeTrue();
+
+            $m = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_SetMatchAnyTag');
+            expect($m['args'][1])->toBe(555)  // handle value forwarded
+                ->and($m['args'][2])->toBe(1); // bool -> 1
+
+            $t = ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_AddRequiredTag');
+            expect($t['args'][2])->toBe('co-op');
+        });
+
+        it('releaseQueryUgcRequest maps non-zero to true', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_ReleaseQueryUGCRequest' => fn () => 1]);
+            expect((new Ugc($ffi))->releaseQueryUgcRequest(new UgcQueryHandle(1)))->toBeTrue();
         });
     });
 });

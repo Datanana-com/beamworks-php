@@ -29,15 +29,19 @@ use DatananaCom\BeamworksPhp\Api\UserStats;
 use DatananaCom\BeamworksPhp\Api\Utils;
 use DatananaCom\BeamworksPhp\Dto\ScreenshotHandle;
 use DatananaCom\BeamworksPhp\Dto\SteamId;
+use DatananaCom\BeamworksPhp\Dto\UgcQueryHandle;
 use DatananaCom\BeamworksPhp\Ffi\CdefPreprocessor;
 use DatananaCom\BeamworksPhp\Ffi\SteamFFI;
 use DatananaCom\BeamworksPhp\Generated\AudioPlayback_Status;
+use DatananaCom\BeamworksPhp\Generated\EItemStatistic;
 use DatananaCom\BeamworksPhp\Generated\EParentalFeature;
 use DatananaCom\BeamworksPhp\Generated\EResult;
 use DatananaCom\BeamworksPhp\Generated\ESteamDeviceFormFactor;
 use DatananaCom\BeamworksPhp\Generated\ESteamInputType;
 use DatananaCom\BeamworksPhp\Generated\ETimelineEventClipPriority;
 use DatananaCom\BeamworksPhp\Generated\ETimelineGameMode;
+use DatananaCom\BeamworksPhp\Generated\EUGCMatchingUGCType;
+use DatananaCom\BeamworksPhp\Generated\EUGCQuery;
 
 /**
  * Minimal cdef string containing only the functions the fake shim exports.
@@ -154,6 +158,61 @@ uint8_t SteamAPI_ISteamUGC_GetItemInstallInfo(void *self, PublishedFileId_t nPub
 uint8_t SteamAPI_ISteamUGC_GetItemDownloadInfo(void *self, PublishedFileId_t nPublishedFileID, uint64_t *punBytesDownloaded, uint64_t *punBytesTotal);
 uint8_t SteamAPI_ISteamUGC_DownloadItem(void *self, PublishedFileId_t nPublishedFileID, uint8_t bHighPriority);
 void SteamAPI_ISteamUGC_SuspendDownloads(void *self, uint8_t bSuspend);
+
+typedef unsigned long long UGCQueryHandle_t;
+typedef unsigned long long UGCHandle_t;
+typedef unsigned int AppId_t;
+typedef unsigned int AccountID_t;
+typedef struct SteamUGCDetails_t {
+    PublishedFileId_t m_nPublishedFileId;
+    int32_t m_eResult;
+    int32_t m_eFileType;
+    AppId_t m_nCreatorAppID;
+    AppId_t m_nConsumerAppID;
+    char m_rgchTitle[129];
+    char m_rgchDescription[8000];
+    uint64_t m_ulSteamIDOwner;
+    uint32_t m_rtimeCreated;
+    uint32_t m_rtimeUpdated;
+    uint32_t m_rtimeAddedToUserList;
+    int32_t m_eVisibility;
+    uint8_t m_bBanned;
+    uint8_t m_bAcceptedForUse;
+    uint8_t m_bTagsTruncated;
+    char m_rgchTags[1025];
+    UGCHandle_t m_hFile;
+    UGCHandle_t m_hPreviewFile;
+    char m_pchFileName[260];
+    int32_t m_nFileSize;
+    int32_t m_nPreviewFileSize;
+    char m_rgchURL[256];
+    uint32_t m_unVotesUp;
+    uint32_t m_unVotesDown;
+    float m_flScore;
+    uint32_t m_unNumChildren;
+    uint64_t m_ulTotalFilesSize;
+} SteamUGCDetails_t;
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryUserUGCRequest(void *self, AccountID_t unAccountID, int eListType, int eMatchingUGCType, int eSortOrder, AppId_t nCreatorAppID, AppId_t nConsumerAppID, uint32_t unPage);
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage(void *self, int eQueryType, int eMatchingUGCType, AppId_t nCreatorAppID, AppId_t nConsumerAppID, uint32_t unPage);
+UGCQueryHandle_t SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest(void *self, PublishedFileId_t *pvecPublishedFileID, uint32_t unNumPublishedFileIDs);
+SteamAPICall_t SteamAPI_ISteamUGC_SendQueryUGCRequest(void *self, UGCQueryHandle_t handle);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCResult(void *self, UGCQueryHandle_t handle, uint32_t index, SteamUGCDetails_t *pDetails);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCPreviewURL(void *self, UGCQueryHandle_t handle, uint32_t index, char *pchURL, uint32_t cchURLSize);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCMetadata(void *self, UGCQueryHandle_t handle, uint32_t index, char *pchMetadata, uint32_t cchMetadatasize);
+uint32_t SteamAPI_ISteamUGC_GetQueryUGCNumTags(void *self, UGCQueryHandle_t handle, uint32_t index);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCTag(void *self, UGCQueryHandle_t handle, uint32_t index, uint32_t indexTag, char *pchValue, uint32_t cchValueSize);
+uint8_t SteamAPI_ISteamUGC_GetQueryUGCStatistic(void *self, UGCQueryHandle_t handle, uint32_t index, int eStatType, uint64_t *pStatValue);
+uint8_t SteamAPI_ISteamUGC_SetSearchText(void *self, UGCQueryHandle_t handle, const char *pSearchText);
+uint8_t SteamAPI_ISteamUGC_SetMatchAnyTag(void *self, UGCQueryHandle_t handle, uint8_t bMatchAnyTag);
+uint8_t SteamAPI_ISteamUGC_AddRequiredTag(void *self, UGCQueryHandle_t handle, const char *pTagName);
+uint8_t SteamAPI_ISteamUGC_AddExcludedTag(void *self, UGCQueryHandle_t handle, const char *pTagName);
+uint8_t SteamAPI_ISteamUGC_AddRequiredKeyValueTag(void *self, UGCQueryHandle_t handle, const char *pKey, const char *pValue);
+uint8_t SteamAPI_ISteamUGC_SetReturnLongDescription(void *self, UGCQueryHandle_t handle, uint8_t bReturnLongDescription);
+uint8_t SteamAPI_ISteamUGC_SetReturnMetadata(void *self, UGCQueryHandle_t handle, uint8_t bReturnMetadata);
+uint8_t SteamAPI_ISteamUGC_SetReturnKeyValueTags(void *self, UGCQueryHandle_t handle, uint8_t bReturnKeyValueTags);
+uint8_t SteamAPI_ISteamUGC_SetLanguage(void *self, UGCQueryHandle_t handle, const char *pchLanguage);
+uint8_t SteamAPI_ISteamUGC_SetAllowCachedResponse(void *self, UGCQueryHandle_t handle, uint32_t unMaxAgeSeconds);
+uint8_t SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(void *self, UGCQueryHandle_t handle);
 
 typedef unsigned long long CSteamID;
 typedef unsigned int ScreenshotHandle;
@@ -612,6 +671,95 @@ describe('Ugc', function (): void {
     it('unsubscribeItem returns a CallResultHandle carrying the unsubscribe callback id', function (): void {
         $handle = (new Ugc($this->ffi))->unsubscribeItem(12345);
         expect($handle->expectedCallbackId)->toBe(1315);
+    });
+});
+
+describe('Ugc catalog query', function (): void {
+    it('createQueryAllUgcRequest round-trips a high-bit uint64 handle as a wraparound int', function (): void {
+        $handle = (new Ugc($this->ffi))->createQueryAllUgcRequest(
+            EUGCQuery::_RankedByVote,
+            EUGCMatchingUGCType::_Items,
+            480,
+            480,
+        );
+
+        expect($handle->value)->toBe(PHP_INT_MIN + 5) // 0x8000000000000005
+            ->and($handle->isValid())->toBeTrue();
+    });
+
+    it('createQueryUgcDetailsRequest marshals the id array (shim echoes element 0)', function (): void {
+        $handle = (new Ugc($this->ffi))->createQueryUgcDetailsRequest([42, 99]);
+        expect($handle->value)->toBe(42);
+    });
+
+    it('sendQueryUgcRequest carries the SteamUGCQueryCompleted callback id', function (): void {
+        $handle = (new Ugc($this->ffi))->sendQueryUgcRequest(new UgcQueryHandle(7));
+        expect($handle->expectedCallbackId)->toBe(3401);
+    });
+
+    it('getQueryUgcResult decodes a SteamUGCDetails_t (strings, uint64 wraparound, bools, float)', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcQueryHandle(7);
+
+        $d = $ugc->getQueryUgcResult($h, 0);
+        expect($d)->not->toBeNull();
+        expect($d->publishedFileId)->toBe(PHP_INT_MIN + 1); // 0x8000000000000001 wraparound
+        expect($d->result)->toBe(1);
+        expect($d->fileType)->toBe(0);
+        expect($d->creatorAppId)->toBe(480);
+        expect($d->consumerAppId)->toBe(480);
+        expect($d->title)->toBe('My Map');
+        expect($d->description)->toBe('A cool map');
+        expect($d->ownerSteamId)->toBe(76561197960265728);
+        expect($d->timeCreated)->toBe(1600000000);
+        expect($d->timeUpdated)->toBe(1610000000);
+        expect($d->visibility)->toBe(0);
+        expect($d->banned)->toBeFalse();
+        expect($d->acceptedForUse)->toBeTrue();
+        expect($d->tagsTruncated)->toBeFalse();
+        expect($d->tags)->toBe('coop,pvp');
+        expect($d->fileHandle)->toBe(123);
+        expect($d->previewFileHandle)->toBe(456);
+        expect($d->fileName)->toBe('map.bsp');
+        expect($d->fileSize)->toBe(2048);
+        expect($d->previewFileSize)->toBe(512);
+        expect($d->votesUp)->toBe(10);
+        expect($d->votesDown)->toBe(2);
+        expect(round($d->score, 2))->toBe(0.83);
+        expect($d->numChildren)->toBe(0);
+        expect($d->totalFilesSize)->toBe(4096);
+
+        expect($ugc->getQueryUgcResult($h, 1))->toBeNull(); // out-of-range row
+    });
+
+    it('reads preview url, metadata, tag list and a uint64 statistic', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcQueryHandle(7);
+
+        expect($ugc->getQueryUgcPreviewUrl($h, 0))->toBe('http://preview/1');
+        expect($ugc->getQueryUgcMetadata($h, 0))->toBe('meta-blob');
+        expect($ugc->getQueryUgcNumTags($h, 0))->toBe(2);
+        expect($ugc->getQueryUgcTag($h, 0, 0))->toBe('coop');
+        expect($ugc->getQueryUgcTag($h, 0, 1))->toBe('pvp');
+        expect($ugc->getQueryUgcTag($h, 0, 9))->toBeNull();
+        expect($ugc->getQueryUgcStatistic($h, 0, EItemStatistic::_NumSubscriptions))->toBe(PHP_INT_MIN + 3);
+    });
+
+    it('filter setters and release return true', function (): void {
+        $ugc = new Ugc($this->ffi);
+        $h = new UgcQueryHandle(7);
+
+        expect($ugc->setSearchText($h, 'maze'))->toBeTrue();
+        expect($ugc->setMatchAnyTag($h, true))->toBeTrue();
+        expect($ugc->addRequiredTag($h, 'coop'))->toBeTrue();
+        expect($ugc->addExcludedTag($h, 'nsfw'))->toBeTrue();
+        expect($ugc->addRequiredKeyValueTag($h, 'k', 'v'))->toBeTrue();
+        expect($ugc->setReturnLongDescription($h, true))->toBeTrue();
+        expect($ugc->setReturnMetadata($h, true))->toBeTrue();
+        expect($ugc->setReturnKeyValueTags($h, true))->toBeTrue();
+        expect($ugc->setLanguage($h, 'english'))->toBeTrue();
+        expect($ugc->setAllowCachedResponse($h, 300))->toBeTrue();
+        expect($ugc->releaseQueryUgcRequest($h))->toBeTrue();
     });
 });
 

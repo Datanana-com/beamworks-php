@@ -15,4 +15,5 @@ enum SteamCallbackId: int
     case GlobalAchievementPercentagesReady = 1110;
     case RemoteStorageSubscribePublishedFileResult = 1313;
     case RemoteStorageUnsubscribePublishedFileResult = 1315;
+    case SteamUGCQueryCompleted = 3401;
 }
