@@ -41,6 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   marshalling helpers (length-aware, so binary saves are not truncated at the
   first NUL byte).
 
+### Changed
+
+- **License changed from GPL-3.0-or-later to MIT.** Valve's open-source
+  distribution guidance names GPL the "best-known example" of a license
+  incompatible with the Steamworks SDK, so a game shipped on Steam could not
+  have linked the GPL-licensed library. MIT is on Valve's list of compatible
+  permissive licenses and matches Steamworks.NET and Facepunch.Steamworks. Added
+  a `NOTICE` file carving out the Valve-derived `generated/` artifacts (which
+  remain under Valve's SDK terms) and clarifying that runtime binaries are not
+  redistributed.
+
 ## [1.0.1] - 2026-05-31
 
 ### Added

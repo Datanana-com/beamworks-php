@@ -149,7 +149,7 @@ Each wrapper lives in `src/Api/{Name}.php`, fully typed, returns DTOs from `src/
 2. Publish `1.0.0-alpha` to Packagist once phases 1–6 pass with real Steam smoke test.
 3. Release artifact includes pre-generated `generated/steam_api.cdef.h` + `generated/Callback*.php` + `generated/bin/steam_api64.*` — Composer installers get a working library without needing partner SDK access.
 4. Version scheme: `LIB_MAJOR.LIB_MINOR.PATCH` with metadata `+sdk<version>` (e.g. `0.3.1+sdk1.62`).
-5. License: GPL-3.0-or-later for the PHP code (see `composer.json` / `LICENSE`). Ship `STEAMWORKS_SDK_LICENSE.md` noting redistributable rules (Valve permits shipping `steam_api64.dll`; flat header contents redistribution is a gray area — regenerate from JSON rather than shipping the cleaned header if legal review pushes back).
+5. License: MIT for the PHP code (see `composer.json` / `LICENSE`). MIT matches Valve's open-source-distribution guidance (permissive licenses are compatible; GPL/copyleft is named incompatible) and the precedent of Steamworks.NET + Facepunch.Steamworks. The Valve-derived `generated/` artifacts (cdef header + enum/constant values) ship in the tarball under Valve's SDK terms, carved out in `NOTICE`; runtime binaries (`steam_api64.dll`, `libsteam_api.so`) are NOT redistributed.
 
 ### Phase 9 — Documentation
 

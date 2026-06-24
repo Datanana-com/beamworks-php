@@ -1,0 +1,41 @@
+beamworks-php
+Copyright (c) 2026 Datanana.com (Alexandre Candeias)
+
+This product's own source code is licensed under the MIT License (see LICENSE).
+
+----------------------------------------------------------------------
+Third-party material: Valve Steamworks SDK
+----------------------------------------------------------------------
+
+The files under generated/ — specifically:
+
+    generated/steam_api.cdef.h     (preprocessed C declarations)
+    generated/SteamTypes.php       (enum + constant values)
+    generated/CallbackRegistry.php (callback-id -> struct map)
+
+are produced by this project's codegen (bin/sync-sdk + bin/codegen) from Valve
+Corporation's Steamworks SDK metadata (steam_api.json). They contain API
+declarations, type names, enum members, and constant values that originate from
+the Steamworks SDK and are the intellectual property of Valve Corporation.
+
+These derived artifacts are committed and shipped in the Composer package so
+that `composer require datanana-com/beamworks-php` works without running codegen
+against a local SDK copy. They are NOT covered by this project's MIT License;
+they remain subject to Valve's Steamworks SDK Access Agreement and related terms:
+
+    https://partner.steamgames.com/documentation/sdk_access_agreement/
+
+This project does NOT redistribute the Steamworks SDK runtime binaries
+(steam_api64.dll, libsteam_api.so, libsteam_api.dylib). Consumers must obtain
+the SDK and its redistributable binaries directly from Valve via the Steamworks
+partner portal (https://partner.steamgames.com/) and comply with Valve's
+redistribution guidelines.
+
+MIT was chosen because Valve's guidance on distributing open source applications
+on Steam lists permissive licenses (MIT, BSD, Apache-2.0, WTFPL) as compatible,
+while naming GPL as the best-known example of an incompatible copyleft license:
+
+    https://partner.steamgames.com/doc/sdk/uploading/distributing_opensource
+
+Steam and Steamworks are trademarks and/or registered trademarks of Valve
+Corporation. This project is not affiliated with or endorsed by Valve.

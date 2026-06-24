@@ -3,7 +3,7 @@
 [![Packagist Version](https://img.shields.io/packagist/v/datanana-com/beamworks-php.svg)](https://packagist.org/packages/datanana-com/beamworks-php)
 [![PHP Version](https://img.shields.io/packagist/php-v/datanana-com/beamworks-php.svg)](https://packagist.org/packages/datanana-com/beamworks-php)
 [![CI](https://github.com/Datanana-com/beamworks-php/actions/workflows/ci.yml/badge.svg)](https://github.com/Datanana-com/beamworks-php/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Use Steamworks from PHP 8.5+ with zero C extensions — just PHP's built-in `ext-ffi` and the
 redistributable Steamworks SDK binary.
@@ -247,13 +247,20 @@ See [docs/architecture.md](docs/architecture.md) for each layer and the golden r
 
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). MIT is a permissive license that Valve lists as
+[compatible with shipping on Steam](https://partner.steamgames.com/doc/sdk/uploading/distributing_opensource),
+matching the MIT licensing of [Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) and
+[Facepunch.Steamworks](https://github.com/Facepunch/Facepunch.Steamworks). (Earlier releases were
+GPL-3.0; Valve names GPL as the "best-known example" of a license incompatible with the Steamworks
+SDK, so a game shipped on Steam could not have linked the GPL version.)
 
-> **Steamworks SDK**: You must obtain the SDK through the
-> [Steamworks partner portal](https://partner.steamgames.com/). The SDK headers and binaries are
-> subject to Valve's own license terms and must not be redistributed as part of this package.
-> The redistributable binaries (e.g. `steam_api64.dll`, `libsteam_api.so`) may be bundled with
-> your own application per Valve's redistribution guidelines.
+> **Steamworks SDK**: The MIT license covers this project's own PHP code. The files under
+> `generated/` (`steam_api.cdef.h`, `SteamTypes.php`, `CallbackRegistry.php`) are **derived from
+> Valve's Steamworks SDK** and ship in the package so `composer require` works without running
+> codegen; they remain subject to Valve's own SDK terms — see [NOTICE](NOTICE). You must still
+> obtain the SDK through the [Steamworks partner portal](https://partner.steamgames.com/). The
+> redistributable runtime binaries (`steam_api64.dll`, `libsteam_api.so`) are **not** bundled
+> here — provide them with your own application per Valve's redistribution guidelines.
 
 ## For maintainers
 

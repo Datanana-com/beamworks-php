@@ -2,7 +2,7 @@
     "name": "datanana-com/beamworks-php",
     "description": "PHP your way into gaming.",
     "type": "library",
-    "license": "GPL-3.0-or-later",
+    "license": "MIT",
     "keywords": [
         "steam",
         "steamworks",
