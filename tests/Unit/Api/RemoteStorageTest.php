@@ -133,6 +133,17 @@ describe('RemoteStorage', function () {
             expect($rs->fileRead('empty.dat'))->toBe('');
         });
 
+        it('returns empty string when FileRead reports zero bytes read', function () {
+            $ffi = makeRemoteStorageFfi([
+                'SteamAPI_ISteamRemoteStorage_FileExists' => fn () => 1,
+                'SteamAPI_ISteamRemoteStorage_GetFileSize' => fn () => 16,
+                'SteamAPI_ISteamRemoteStorage_FileRead' => fn () => 0,
+            ]);
+            $rs = new RemoteStorage($ffi);
+
+            expect($rs->fileRead('save.dat'))->toBe('');
+        });
+
         it('reads exactly bytesRead bytes (length-aware, NUL-safe)', function () {
             $payload = "save\0data";
             $ffi = makeRemoteStorageFfi(

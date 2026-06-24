@@ -500,6 +500,11 @@ describe('Ugc', function () {
             expect(ugcCall($ffi->calls, 'SteamAPI_ISteamUGC_GetQueryUGCChildren'))->toBeNull();
         });
 
+        it('getQueryUgcChildren returns [] when the flat fn fails', function () {
+            $ffi = makeUgcFfi(['SteamAPI_ISteamUGC_GetQueryUGCChildren' => fn () => 0]);
+            expect((new Ugc($ffi))->getQueryUgcChildren(new UgcQueryHandle(1), 0, 3))->toBe([]);
+        });
+
         it('start/stopPlaytimeTracking throw for an empty id list (FFI cannot allocate a 0-length array)', function () {
             $ffi = makeUgcFfi();
             $ugc = new Ugc($ffi);

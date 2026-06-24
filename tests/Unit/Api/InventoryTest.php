@@ -155,6 +155,30 @@ describe('Inventory', function () {
         });
     });
 
+    describe('getItemsByID()', function () {
+        it('returns null when the flat fn fails', function () {
+            // Empty id list: count=0 skips the CData array fill (the mock newCdata
+            // is not array-writable) and still reaches the $ok === 0 branch.
+            $ffi = makeInventoryFfi(['SteamAPI_ISteamInventory_GetItemsByID' => fn () => 0]);
+            expect((new Inventory($ffi))->getItemsByID([]))->toBeNull();
+        });
+    });
+
+    describe('getResultItems() fill-fail', function () {
+        it('returns null when the fill call fails after a successful size query', function () {
+            $n = 0;
+            $ffi = makeInventoryFfi(
+                overrides: [
+                    'SteamAPI_ISteamInventory_GetResultItems' => function () use (&$n) {
+                        return ++$n === 1 ? 1 : 0; // size-query OK, fill-call fails
+                    },
+                ],
+                cdataValues: [4], // size uint32 reports 4 items
+            );
+            expect((new Inventory($ffi))->getResultItems(new InventoryResultHandle(7)))->toBeNull();
+        });
+    });
+
     describe('item definitions', function () {
         it('loadItemDefinitions() maps non-zero to true', function () {
             $ffi = makeInventoryFfi(['SteamAPI_ISteamInventory_LoadItemDefinitions' => fn () => 1]);
@@ -166,8 +190,50 @@ describe('Inventory', function () {
             expect((new Inventory($ffi))->getItemDefinitionIds())->toBe([]);
         });
 
+        it('getItemDefinitionIds() returns [] when size query reports zero definitions', function () {
+            $ffi = makeInventoryFfi(
+                overrides: ['SteamAPI_ISteamInventory_GetItemDefinitionIDs' => fn () => 1],
+                cdataValues: [0], // size = 0
+            );
+            expect((new Inventory($ffi))->getItemDefinitionIds())->toBe([]);
+        });
+
+        it('getItemDefinitionIds() returns [] when the fill call fails', function () {
+            $n = 0;
+            $ffi = makeInventoryFfi(
+                overrides: [
+                    'SteamAPI_ISteamInventory_GetItemDefinitionIDs' => function () use (&$n) {
+                        return ++$n === 1 ? 1 : 0; // size-query OK, fill-call fails
+                    },
+                ],
+                cdataValues: [3], // size = 3
+            );
+            expect((new Inventory($ffi))->getItemDefinitionIds())->toBe([]);
+        });
+
         it('getItemDefinitionProperty() returns null for an unknown property', function () {
             $ffi = makeInventoryFfi(['SteamAPI_ISteamInventory_GetItemDefinitionProperty' => fn () => 0]);
+            expect((new Inventory($ffi))->getItemDefinitionProperty(100, 'name'))->toBeNull();
+        });
+
+        it('getItemDefinitionProperty() returns empty string when buffer size is zero', function () {
+            $ffi = makeInventoryFfi(
+                overrides: ['SteamAPI_ISteamInventory_GetItemDefinitionProperty' => fn () => 1],
+                cdataValues: [0], // bufferSize = 0
+            );
+            expect((new Inventory($ffi))->getItemDefinitionProperty(100, 'name'))->toBe('');
+        });
+
+        it('getItemDefinitionProperty() returns null when the fill call fails', function () {
+            $n = 0;
+            $ffi = makeInventoryFfi(
+                overrides: [
+                    'SteamAPI_ISteamInventory_GetItemDefinitionProperty' => function () use (&$n) {
+                        return ++$n === 1 ? 1 : 0; // size-query OK, fill-call fails
+                    },
+                ],
+                cdataValues: [8], // bufferSize = 8
+            );
             expect((new Inventory($ffi))->getItemDefinitionProperty(100, 'name'))->toBeNull();
         });
     });

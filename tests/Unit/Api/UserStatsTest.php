@@ -200,6 +200,22 @@ describe('UserStats', function () {
         });
     });
 
+    describe('clearAchievement()', function () {
+        it('returns true when FFI returns 1', function () {
+            $ffi = makeUserStatsFfi();
+            $stats = new UserStats($ffi);
+
+            expect($stats->clearAchievement('ACH_WIN'))->toBeTrue();
+        });
+
+        it('returns false when FFI returns 0', function () {
+            $ffi = makeUserStatsFfi(['SteamAPI_ISteamUserStats_ClearAchievement' => fn () => 0]);
+            $stats = new UserStats($ffi);
+
+            expect($stats->clearAchievement('ACH_WIN'))->toBeFalse();
+        });
+    });
+
     describe('storeStats()', function () {
         it('returns true when FFI returns 1', function () {
             $ffi = makeUserStatsFfi();
