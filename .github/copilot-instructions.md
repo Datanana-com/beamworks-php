@@ -12,7 +12,7 @@ composer test -- --filter=TypeMapTest  # single test class
 composer lint                          # auto-fix code style
 composer lint:check                    # style check only (CI safe)
 composer analyse                       # PHPStan level 8 static analysis
-composer ci                            # full CI gate: lint:check + analyse + test
+composer ci                            # full CI gate: lint:check + analyse + test:coverage-ci
 composer test:coverage        # coverage report (xdebug required); enforces 80% min
 composer test:coverage-ci     # coverage + clover XML only; used in CI gate
 php bin/sync-sdk --sdk-path=/path/to/sdk  # pull SDK artifacts into generated/
@@ -57,7 +57,7 @@ Key namespaces:
 - `DatananaCom\BeamworksPhp\Codegen\` — `TypeMap`, `Overrides`, codegen script logic
 - `DatananaCom\BeamworksPhp\Api\` — one class per Steam interface (`User`, `Friends`, `UserStats`, `Apps`, `Utils`, …)
 - `DatananaCom\BeamworksPhp\Dto\` — plain value objects returned by Api wrappers
-- `DatananaCom\BeamworksPhp\Events\` — single `SteamCallbackEvent` + `SteamCallbackId` enum (PSR-14)
+- `DatananaCom\BeamworksPhp\Events\` — `SteamCallbackEvent`, `SteamEventDispatcher`, `SteamCallbackId` enum (PSR-14)
 - `DatananaCom\BeamworksPhp\` — `SteamClient` (user-facing entry point)
 
 ## Codegen

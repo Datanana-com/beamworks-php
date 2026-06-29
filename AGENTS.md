@@ -55,7 +55,7 @@ composer test -- --filter=TypeMapTest  # single test class
 composer lint                          # auto-fix code style
 composer lint:check                    # style check only (CI safe)
 composer analyse                       # PHPStan level 8
-composer ci                            # full CI gate: lint:check + analyse + test
+composer ci                            # full CI gate: lint:check + analyse + test:coverage-ci
 composer test:coverage                 # coverage (xdebug, ≥80%)
 php bin/sync-sdk --sdk-path=/path/to/sdk  # pull SDK artifacts into generated/
 php bin/codegen                        # regenerate generated/ from steam_api.json

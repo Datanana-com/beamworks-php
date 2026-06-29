@@ -7,16 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-06-29
+
 ### Added
 
-- `Ugc` API wrapper (Steam Workshop, consumer subset): `subscribeItem()` /
+- `Ugc` API wrapper (Steam Workshop). Subscribe lifecycle: `subscribeItem()` /
   `unsubscribeItem()` (async `CallResultHandle`), `getNumSubscribedItems()`,
   `getSubscribedItems()`, `getNumDownloadedItems()`, `getDownloadedItems()`,
   `getItemState()`, `getItemInstallInfo()`, `getItemDownloadInfo()`,
-  `downloadItem()`, and `suspendDownloads()`. The catalog query API and item
-  creation/publishing stay out of scope.
-- `ItemState` (EItemState flag helpers), `ItemInstallInfo`, and `ItemDownloadInfo`
-  (`progressFraction()`/`isComplete()`) DTOs.
+  `downloadItem()`, and `suspendDownloads()`. Catalog query:
+  `createQueryUserUgcRequest()`, `createQueryAllUgcRequest()`,
+  `createQueryUgcDetailsRequest()`, the filter setters (`setSearchText()`,
+  `setMatchAnyTag()`, `addRequiredTag()`, `addExcludedTag()`,
+  `addRequiredKeyValueTag()`, `setReturnLongDescription()`, `setReturnMetadata()`,
+  `setReturnKeyValueTags()`, `setLanguage()`, `setAllowCachedResponse()`),
+  `sendQueryUgcRequest()`, the result getters (`getQueryUgcResult()`,
+  `getQueryUgcPreviewUrl()`, `getQueryUgcMetadata()`, `getQueryUgcNumTags()`,
+  `getQueryUgcTag()`, `getQueryUgcStatistic()`, `getQueryUgcNumKeyValueTags()`,
+  `getQueryUgcKeyValueTag()`, `getQueryFirstUgcKeyValueTag()`,
+  `getQueryUgcChildren()`), and `releaseQueryUgcRequest()`. Item
+  creation/publishing: `createItem()`, `startItemUpdate()`, `setItemTitle()` /
+  `setItemDescription()` / `setItemUpdateLanguage()` / `setItemMetadata()` /
+  `setItemVisibility()` / `setItemContent()` / `setItemPreview()` /
+  `setItemTags()`, `addItemKeyValueTag()`, `removeItemKeyValueTags()`,
+  `submitItemUpdate()`, `getItemUpdateProgress()`. Engagement: `setUserItemVote()`
+  / `getUserItemVote()`, `addItemToFavorites()` / `removeItemFromFavorites()`,
+  `addDependency()` / `removeDependency()`, and playtime tracking
+  (`startPlaytimeTracking()`, `stopPlaytimeTracking()`,
+  `stopPlaytimeTrackingForAllItems()`).
+- `ItemState` (EItemState flag helpers), `ItemInstallInfo`, `ItemDownloadInfo`
+  (`progressFraction()`/`isComplete()`), `ItemUpdateProgress`, `UgcDetails`,
+  `UgcQueryHandle`, `UgcUpdateHandle`, and `UgcKeyValueTag` DTOs.
 - `SteamClient::ugc()` lazy accessor.
 - `SteamCallbackId::RemoteStorageSubscribePublishedFileResult` (1313) and
   `RemoteStorageUnsubscribePublishedFileResult` (1315) enum cases.
@@ -37,6 +58,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interface).
 - `RemoteStorageFile` and `RemoteStorageQuota` DTOs.
 - `SteamClient::remoteStorage()` lazy accessor.
+- `Music` API wrapper (Steam Music remote): `isEnabled()`, `isPlaying()`,
+  `getPlaybackStatus()`, `play()` / `pause()` / `playPrevious()` / `playNext()`,
+  `setVolume()` / `getVolume()`, plus the `SteamClient::music()` lazy accessor.
+- `Input` API wrapper (Steam Input controllers): lifecycle (`init()`,
+  `shutdown()`, `runFrame()`, `setInputActionManifestFilePath()`, `hasNewData()`),
+  `getConnectedControllers()`, action sets + layers (`getActionSetHandle()`,
+  `activateActionSet()`, `getCurrentActionSet()`, `activateActionSetLayer()`,
+  `deactivateActionSetLayer()`, `deactivateAllActionSetLayers()`,
+  `getActiveActionSetLayers()`), digital/analog actions
+  (`getDigitalActionHandle()`, `getDigitalActionData()`, `getAnalogActionHandle()`,
+  `getAnalogActionData()`, `stopAnalogActionMomentum()`), haptics/LED
+  (`triggerVibration()`, `setLEDColor()`), `getInputTypeForHandle()`, and
+  `showBindingPanel()`. `AnalogActionData` and `DigitalActionData` DTOs, plus the
+  `SteamClient::input()` lazy accessor.
+- `Screenshots` API wrapper: `writeScreenshot()`, `addScreenshotToLibrary()`,
+  `triggerScreenshot()`, `hookScreenshots()`, `isScreenshotsHooked()`,
+  `setLocation()`, `tagUser()`, `tagPublishedFile()`, and
+  `addVRScreenshotToLibrary()`. `ScreenshotHandle` DTO, plus the
+  `SteamClient::screenshots()` lazy accessor.
+- `ParentalSettings` API wrapper: `isParentalLockEnabled()`,
+  `isParentalLockLocked()`, `isAppBlocked()`, `isAppInBlockList()`,
+  `isFeatureBlocked()`, and `isFeatureInBlockList()`, plus the
+  `SteamClient::parentalSettings()` lazy accessor.
+- `RemotePlay` API wrapper (Remote Play / Remote Play Together):
+  `getSessionCount()`, `getSessionId()`, `getSessionIds()`, `getSessionSteamId()`,
+  `getSessionGuestId()`, `getSessionClientName()`, `getSessionClientFormFactor()`,
+  `getSessionClientResolution()`, `isSessionRemotePlayTogether()`,
+  `showRemotePlayTogetherUI()`, and `sendRemotePlayTogetherInvite()`.
+  `RemotePlayResolution` DTO, plus the `SteamClient::remotePlay()` lazy accessor.
+- `Timeline` API wrapper: `setTimelineGameMode()`, `setTimelineTooltip()` /
+  `clearTimelineTooltip()`, events (`addInstantaneousEvent()`, `addRangeEvent()`,
+  `startRangeEvent()` / `updateRangeEvent()` / `endRangeEvent()`, `removeEvent()`),
+  game phases (`startGamePhase()` / `endGamePhase()`, `setGamePhaseId()`,
+  `addGamePhaseTag()`, `setGamePhaseAttribute()`), overlay openers
+  (`openOverlayToGamePhase()`, `openOverlayToTimelineEvent()`), and async recording
+  queries (`doesEventRecordingExist()`, `doesGamePhaseRecordingExist()`), plus the
+  `SteamClient::timeline()` lazy accessor.
+- `SteamCallbackId::SteamTimelineGamePhaseRecordingExists` (6001) and
+  `SteamTimelineEventRecordingExists` (6002) enum cases.
+- `Friends` method backfill: `getPersonaState()`, `getFriendPersonaState()`,
+  `getFriendRelationship()`, `getFriendGamePlayed()` (returns the new
+  `FriendGameInfo` DTO), `hasFriend()`, `activateGameOverlay()`,
+  `activateGameOverlayToUser()`, `activateGameOverlayToWebPage()`,
+  `requestUserInformation()`, `setRichPresence()`, `clearRichPresence()`,
+  `getFriendRichPresence()`, and `inviteUserToGame()`.
+- `User` method backfill: `getAuthSessionTicket()` (returns the new
+  `AuthSessionTicket` DTO) and `cancelAuthTicket()`.
 - `SteamFFIInterface::newBuffer()` / `readBytes()` — binary-safe `void *`
   marshalling helpers (length-aware, so binary saves are not truncated at the
   first NUL byte).
@@ -51,6 +119,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `NOTICE` file carving out the Valve-derived `generated/` artifacts (which
   remain under Valve's SDK terms) and clarifying that runtime binaries are not
   redistributed.
+- `LibraryPathResolver` extracted from `SteamFFI` into its own class
+  (`src/Ffi/LibraryPathResolver.php`) for testability; the observable behaviour of
+  `SteamFFI::load()` is unchanged.
 
 ## [1.0.1] - 2026-05-31
 
@@ -94,6 +165,7 @@ Initial release.
 - Coverage gate enforcement in CI.
 - Stale agent docs.
 
-[Unreleased]: https://github.com/datanana-com/beamworks-php/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/datanana-com/beamworks-php/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/datanana-com/beamworks-php/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/datanana-com/beamworks-php/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/datanana-com/beamworks-php/releases/tag/v1.0.0

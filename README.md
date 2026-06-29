@@ -72,7 +72,7 @@ Provide it in any **one** of these ways:
 | **C — SDK layout** | Keep the SDK's `redistributable_bin/` under `sdk/` in your project root | `sdk/redistributable_bin/win64/steam_api64.dll` |
 
 Resolution order: an explicit path passed to `SteamFFI::load()` → `STEAMWORKS_LIB_PATH` →
-auto-detection (project root, then the `sdk/` subtree). If none is found, `init()` throws
+auto-detection (project root, then the `sdk/` subtree). If none is found, `create()` throws
 `SteamLibraryNotFoundException` with the same guidance.
 
 ## Usage

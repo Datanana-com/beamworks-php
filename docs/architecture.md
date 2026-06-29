@@ -32,6 +32,8 @@ a small, safe API to the layers above:
 | `->newCdata(string $type): mixed` | Allocate a C value (`\FFI::new()`). |
 | `->addr(mixed $cdata): mixed` | Take a pointer to a C value (`\FFI::addr()`). |
 | `->toString(mixed $cdata): string` | Convert a C string buffer to a PHP string (`\FFI::string()`). |
+| `->newBuffer(string $bytes): mixed` | Allocate a C `char[]` buffer and copy `$bytes` into it (binary-safe, NUL bytes preserved). Use for `void*` in-parameters. |
+| `->readBytes(mixed $cdata, int $length): string` | Read exactly `$length` bytes from a C buffer; NUL-safe (unlike `toString()` which stops at the first NUL). |
 
 `SteamFFI::load()` also runs `CdefPreprocessor` over the header before passing it to `FFI::cdef()`.
 The preprocessor strips `#include`, `#pragma`, `#define`, and C/C++ comments — anything that
@@ -42,7 +44,9 @@ syntax (classes, namespaces, default arguments) survives. Missing library throws
 **Library resolution order:**
 1. Explicit `$libPath` argument.
 2. `STEAMWORKS_LIB_PATH` environment variable.
-3. Platform auto-detection from `generated/bin/` (`libsteam_api.so` / `steam_api64.dll` / `libsteam_api.dylib`).
+3. `generated/bin/` — populated by `bin/sync-sdk` (library-local, dev/CI path; checks `libsteam_api.so` / `steam_api64.dll` / `libsteam_api.dylib` per platform).
+4. Consumer project root — the directory containing `vendor/` (found by walking up the install path); user drops the library file alongside their `composer.json`.
+5. Consumer project root `sdk/` subtree — `sdk/redistributable_bin/win64/` (Windows), `sdk/redistributable_bin/linux64/` (Linux), `sdk/redistributable_bin/` (macOS); matches the standard Valve redistributable layout.
 
 ---
 
@@ -68,6 +72,15 @@ Currently implemented interfaces:
 | `Api\UserStats` | `ISteamUserStats` | `getStatInt()`, `getStatFloat()`, `setStatInt()`, `setStatFloat()`, `setAchievement()`, `clearAchievement()`, `getAchievement()`, `storeStats()`, `requestUserStats()` |
 | `Api\Apps` | `ISteamApps` | `isSubscribed()`, `isAppInstalled()`, `isDlcInstalled()`, `getAppBuildId()`, `getCurrentGameLanguage()`, `getCurrentBetaName()` |
 | `Api\Utils` | `ISteamUtils` | `getAppId()`, `getServerRealTime()`, `getSecondsSinceAppActive()`, `isOverlayEnabled()`, `getCurrentBatteryPower()`, `getIpCountry()`, `getSteamUiLanguage()` |
+| `Api\RemoteStorage` | `ISteamRemoteStorage` | `fileWrite()`, `fileRead()`, `fileDelete()`, `getQuota()`, `getFileNameAndSize()`, `setCloudEnabledForApp()` |
+| `Api\Inventory` | `ISteamInventory` | `getAllItems()`, `getResultItems()`, `getResultStatus()`, `destroyResult()`, `consumeItem()`, `getItemDefinitionProperty()` |
+| `Api\Ugc` | `ISteamUGC` | `subscribeItem()`, `unsubscribeItem()`, `getSubscribedItems()`, `getItemState()`, `downloadItem()`, `createQueryAllUgcRequest()`, `sendQueryUgcRequest()`, `createItem()`, `submitItemUpdate()`, `setUserItemVote()` |
+| `Api\Input` | `ISteamInput` | `init()`, `getConnectedControllers()`, `getActionSetHandle()`, `activateActionSet()`, `getDigitalActionData()`, `getAnalogActionData()`, `triggerVibration()`, `setLEDColor()`, `getInputTypeForHandle()` |
+| `Api\Screenshots` | `ISteamScreenshots` | `writeScreenshot()`, `addScreenshotToLibrary()`, `triggerScreenshot()`, `hookScreenshots()`, `setLocation()`, `tagUser()` |
+| `Api\Music` | `ISteamMusic` | `isEnabled()`, `isPlaying()`, `getPlaybackStatus()`, `play()`, `pause()`, `playNext()`, `getVolume()`, `setVolume()` |
+| `Api\RemotePlay` | `ISteamRemotePlay` | `getSessionCount()`, `getSessionIds()`, `getSessionSteamId()`, `getSessionClientName()`, `getSessionClientResolution()`, `sendRemotePlayTogetherInvite()` |
+| `Api\Timeline` | `ISteamTimeline` | `setTimelineGameMode()`, `addInstantaneousEvent()`, `addRangeEvent()`, `startGamePhase()`, `addGamePhaseTag()`, `setGamePhaseAttribute()`, `doesEventRecordingExist()` |
+| `Api\ParentalSettings` | `ISteamParentalSettings` | `isParentalLockEnabled()`, `isAppBlocked()`, `isFeatureBlocked()` |
 
 ---
 
@@ -87,10 +100,12 @@ The user-facing entry point. Responsibilities:
   you own the scheduler.
 - **`->stop()`** — signals the Fiber to exit cleanly on its next resume.
 - **`->shutdown()`** — calls `->stop()` then `SteamAPI_Shutdown`. Idempotent. Clears cached wrappers.
-- **`->user()` / `->friends()` / `->stats()` / `->apps()` / `->utils()`** — typed `SteamApi\*`
-  wrappers, built lazily from the client's own FFI handle and cached. These are how userland reaches
-  Layer 2 — consumers never construct wrappers or touch `SteamFFI` themselves. They throw
-  `SteamException` if called before `->init()`.
+- **`->user()` / `->friends()` / `->stats()` / `->apps()` / `->utils()` / `->remoteStorage()` /
+  `->inventory()` / `->ugc()` / `->input()` / `->screenshots()` / `->music()` / `->remotePlay()` /
+  `->timeline()` / `->parentalSettings()`** — typed `SteamApi\*` wrappers, built lazily from the
+  client's own FFI handle and cached. These are how userland reaches Layer 2 — consumers never
+  construct wrappers or touch `SteamFFI` themselves. They throw `SteamException` if called before
+  `->init()`.
 
 The callback pump inside the Fiber calls Valve's manual dispatch API on every frame:
 

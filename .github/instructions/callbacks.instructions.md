@@ -17,7 +17,7 @@ Each tick:
 
 ## SteamCallbackEvent (`src/Events/SteamCallbackEvent.php`)
 
-Fields: `int $callbackId`, `string $structName`, `FFI\CData $rawData`.
+Fields: `int $callbackId`, `string $structName`, `mixed $rawData = null`.
 Dispatched for every callback. Typed sub-events may be dispatched additionally per struct.
 
 ## SteamEventDispatcher (`src/Events/SteamEventDispatcher.php`)
@@ -29,7 +29,12 @@ Used by default; replaced by injecting `EventDispatcherInterface` into `SteamCli
 ## PSR-14 primary API
 
 `SteamClient` accepts `EventDispatcherInterface` in constructor. All callbacks dispatched through it.
-Consumer: `$client->dispatcher()->addListener(FriendStatusEvent::class, fn($e) => ...)`.
+Consumer: construct and wire before `create()`:
+```php
+$disp = new SteamEventDispatcher();
+$disp->addListener(SteamCallbackEvent::class, fn($e) => ...);
+$client = SteamClient::create(dispatcher: $disp);
+```
 
 ## CallResultHandle (`src/CallResult/CallResultHandle.php`)
 

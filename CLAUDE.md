@@ -172,7 +172,7 @@ Use `/caveman-commit` skill to generate.
 - Nested C++ enums → `int32_t` + PHP enum
 - `char[N]` → unchanged
 
-**Edge cases** (`src/Codegen/Overrides.php`): Allowlist of deprecated functions to exclude; struct layout overrides where JSON disagrees with reality.
+**Edge cases** (`src/Codegen/Overrides.php`): `EXCLUDED_FUNCTIONS` (deprecated/Valve-internal flat functions to skip) and `EXCLUDED_STRUCTS` (structs excluded when the JSON layout disagrees with reality).
 
 ## Testing Strategy
 
@@ -234,7 +234,7 @@ server (`GameServer`, `GameServerStats`); networking (`NetworkingSockets`,
 
 ## Namespace Map
 
-- `DatananaCom\BeamworksPhp\Ffi\` — `SteamFFI`, `CdefPreprocessor`, `SteamFFIInterface`
+- `DatananaCom\BeamworksPhp\Ffi\` — `SteamFFI`, `CdefPreprocessor`, `SteamFFIInterface`, `LibraryPathResolver`
 - `DatananaCom\BeamworksPhp\Codegen\` — `TypeMap`, `Overrides`, codegen script logic
 - `DatananaCom\BeamworksPhp\Api\` — one class per Steam interface
 - `DatananaCom\BeamworksPhp\Dto\` — value objects returned by Api wrappers

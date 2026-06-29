@@ -26,16 +26,18 @@ If any leak through: preprocessor bug — add failing test, then fix strip rule.
 
 1. Explicit `$libPath` constructor arg
 2. `STEAMWORKS_LIB_PATH` env var
-3. `generated/bin/libsteam_api.so` (linux) / `steam_api64.dll` (windows) / `libsteam_api.dylib` (darwin)
-4. Throw `SteamFFIException` with actionable message listing all tried paths
+3. `generated/bin/` — populated by `bin/sync-sdk` (`libsteam_api.so` / `steam_api64.dll` / `libsteam_api.dylib`)
+4. Consumer project root — file dropped next to `composer.json`
+5. Consumer project root `sdk/redistributable_bin/{platform}/` subtree (`win64/`, `linux64/`, or bare for darwin)
+6. Throw `SteamLibraryNotFoundException` with actionable message
 
 ## Platform detection
 
-`PHP_OS_FAMILY`: `'Linux'` → `.so`, `'Windows'` → `.dll`, `'Darwin'` → `.dylib`.
+`PHP_OS_FAMILY` is lowercased via `strtolower`: `'linux'` → `.so`, `'windows'` → `.dll`, `'darwin'` → `.dylib`.
 
 ## 32-bit guard
 
-`PHP_INT_SIZE !== 8` → throw `SteamFFIException("beamworks-php requires 64-bit PHP; PHP_INT_SIZE=" . PHP_INT_SIZE)`.
+`PHP_INT_SIZE !== 8` → throw `SteamLibraryNotFoundException('SteamFFI requires 64-bit PHP; 32-bit is not supported.')`.
 
 ## FFI::cdef vs FFI::load
 
@@ -45,7 +47,7 @@ Reason: `FFI::load()` requires `#define FFI_SCOPE` annotation; our cdef string i
 ## SteamFFIInterface (`src/Ffi/SteamFFIInterface.php`)
 
 ALL FFI interaction goes through this interface. Api classes and SteamClient MUST NOT call `\FFI::` directly.
-Methods: `call(string $fn, mixed ...$args)`, `ffi(): \FFI`, `newCdata(string $type): \FFI\CData`, `addr(\FFI\CData $data): \FFI\CData`, `toString(\FFI\CData $ptr): string`.
+Methods: `call(string $fn, mixed ...$args)`, `ffi(): \FFI`, `newCdata(string $type): \FFI\CData`, `addr(\FFI\CData $data): \FFI\CData`, `toString(\FFI\CData $ptr): string`, `newBuffer(string $bytes): mixed` (allocate binary-safe `char[]` buffer for `void*` in-params; NUL bytes preserved), `readBytes(mixed $cdata, int $length): string` (NUL-safe read of exactly `$length` bytes from a C buffer).
 
 ## Out-parameter pattern
 

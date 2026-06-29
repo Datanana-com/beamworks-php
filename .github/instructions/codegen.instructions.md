@@ -38,9 +38,8 @@ Example: `EResult::k_EResultOK = 1` duplicated → `const k_EResultOK2 = 1;` out
 
 ## Overrides.php (`src/Codegen/Overrides.php`)
 
-- `EXCLUDED_FUNCTIONS[]`: deprecated/Valve-internal flat functions to skip in cdef
-- `EXCLUDED_STRUCTS[]`: structs where JSON layout disagrees with reality
-- `STRUCT_OVERRIDES[]`: hand-correct field layout mismatches
+- `EXCLUDED_FUNCTIONS`: deprecated/Valve-internal flat functions to skip in cdef
+- `EXCLUDED_STRUCTS`: structs where JSON layout disagrees with reality; when populated, codegen skips that struct entirely
 - Add entry when codegen produces broken cdef or wrong struct size; always document why in comment
 
 ## Emitted files (`generated/`)

@@ -108,6 +108,7 @@ pump dispatcher to convert a raw `m_iCallback` integer into the struct name (e.g
 | `CSteamID` | `uint64_t` | C++ class; flattened to its underlying integer |
 | `CGameID` | `uint64_t` | Same as above |
 | `uint64_steamid` | `uint64_t` | SDK typedef alias |
+| `uint64_gameid` | `uint64_t` | SDK typedef alias |
 | `ISteamXxx *` | `void *` | C++ interface pointer; opaque in the flat API |
 | C++ references (`&`) | pointers (`*`) | References are not valid in C headers |
 
